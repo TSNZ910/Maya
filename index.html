@@ -31,7 +31,6 @@ h1 { font-size:32px; letter-spacing:3px; margin-bottom:10px; }
 
 .fab { position:fixed; bottom:30px; right:30px; width:60px; height:60px; border-radius:50%; background:#00ff88; color:#0d1117; border:none; font-size:24px; cursor:pointer; box-shadow:0 4px 15px rgba(0,255,136,0.5); z-index:50; }
 
-/* CHAT SCREEN - FIXED LAYOUT */
 #chat { position: relative; }
 .chat-top { display:flex; justify-content:space-between; align-items:center; padding:16px; background:#161b22; border-bottom:1px solid #30363d; height: 70px; }
 .chat-name { color:#fff; font-weight:bold; font-size:15px; }
@@ -46,11 +45,25 @@ h1 { font-size:32px; letter-spacing:3px; margin-bottom:10px; }
     background: #0d1117;
     padding-bottom: 80px; 
 }
-.msg { max-width:80%; padding:12px 16px; border-radius:18px; font-size:14px; line-height:1.4; word-wrap:break-word; }
+.msg { max-width:85%; padding:12px 16px; border-radius:18px; font-size:14px; line-height:1.4; word-wrap:break-word; }
 .msg.sent { align-self:flex-end; background:#00ff88; color:#0d1117; border-bottom-right-radius:4px; }
 .msg.received { align-self:flex-start; background:#21262d; color:#fff; border-bottom-left-radius:4px; }
 
-/* FIXED INPUT BAR - ALWAYS AT BOTTOM */
+/* File Message Style */
+.file-msg { display:flex; flex-direction:column; gap:8px; }
+.file-name { font-weight:bold; font-size:13px; word-break:break-all; }
+.file-download { background:rgba(0,0,0,0.2); padding:8px 12px; border-radius:8px; text-decoration:none; color:inherit; display:inline-flex; align-items:center; gap:8px; font-size:13px; cursor:pointer; border:none; }
+.msg.sent .file-download { background:rgba(0,0,0,0.15); color:#0d1117; }
+.file-progress { font-size:11px; opacity:0.8; }
+
+/* Voice Message Style */
+.voice-msg { display:flex; align-items:center; gap:10px; min-width:200px; }
+.voice-play { width:36px; height:36px; border-radius:50%; background:rgba(0,0,0,0.2); border:none; color:inherit; display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:16px; }
+.msg.sent .voice-play { background:rgba(0,0,0,0.15); color:#0d1117; }
+.voice-wave { flex:1; height:4px; background:rgba(255,255,255,0.2); border-radius:2px; position:relative; }
+.msg.sent .voice-wave { background:rgba(0,0,0,0.15); }
+.voice-duration { font-size:11px; opacity:0.7; min-width:35px; }
+
 .inputbar { 
     position: fixed;
     bottom: 0;
@@ -91,6 +104,12 @@ h1 { font-size:32px; letter-spacing:3px; margin-bottom:10px; }
 
 .toast { position:fixed; bottom:100px; left:50%; transform:translateX(-50%); background:#00ff88; color:#0d1117; padding:12px 24px; border-radius:25px; font-weight:bold; opacity:0; transition:0.3s; pointer-events:none; z-index:300; font-size:14px; }
 .toast.show { opacity:1; }
+
+/* Recording indicator */
+.recording-indicator { position:fixed; top:80px; left:50%; transform:translateX(-50%); background:#ff4757; color:#fff; padding:10px 20px; border-radius:20px; font-size:14px; font-weight:bold; z-index:50; display:none; align-items:center; gap:8px; }
+.recording-indicator.active { display:flex; }
+.rec-dot { width:10px; height:10px; background:#fff; border-radius:50%; animation:pulse 1s infinite; }
+@keyframes pulse { 50% { opacity:0.3; } }
 </style>
 </head>
 <body>
@@ -141,6 +160,12 @@ h1 { font-size:32px; letter-spacing:3px; margin-bottom:10px; }
   </div>
 </div>
 
+<div class="recording-indicator" id="recIndicator">
+  <div class="rec-dot"></div>
+  <span>Recording... <span id="recTimer">0:00</span></span>
+  <button class="iconbtn" id="btnStopRec" style="color:#fff; margin-left:10px;"><i class="fa-solid fa-stop"></i></button>
+</div>
+
 <div id="call-ui">
   <video id="remoteVideo" autoplay playsinline></video>
   <video id="localVideo" autoplay playsinline muted></video>
@@ -178,8 +203,16 @@ h1 { font-size:32px; letter-spacing:3px; margin-bottom:10px; }
 
 <script>
 const SECRET_KEY = "nexus_z_ultimate_key_2024";
+const CHUNK_SIZE = 16000; // PeerJS safe chunk size
+
 let peer = null, conn = null, currentCall = null, localStream = null;
 let isMuted = false, isVideoOff = false, isDataReady = false;
+
+// File transfer state
+let fileBuffers = {}; // {fileName: {chunks: [], total: n, received: n, meta: {}}}
+
+// Voice recording state
+let mediaRecorder = null, recordedChunks = [], isRecording = false, recInterval = null, recSeconds = 0;
 
 function show(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
@@ -247,19 +280,59 @@ function setupDataConnection() {
   isDataReady = false;
   updateDataStatus(false);
   conn.on('open', () => { isDataReady = true; updateDataStatus(true); toast("Secure Data Link Active!"); });
+  
   conn.on('data', (data) => {
     try {
       if (data.type === 'text') {
         const bytes = CryptoJS.AES.decrypt(data.payload, SECRET_KEY);
         const text = bytes.toString(CryptoJS.enc.Utf8);
         appendMessage(text, 'received');
-      } else if (data.type === 'file') {
-        appendMessage(`📎 Secure File Received: ${data.fileName}`, 'received');
-      } else if (data.type === 'voice') {
-        appendMessage(`🎤 Secure Voice Note Received`, 'received');
+      } 
+      else if (data.type === 'file-meta') {
+        // Initialize buffer for this file
+        fileBuffers[data.fileName] = {
+          chunks: new Array(data.totalChunks),
+          total: data.totalChunks,
+          received: 0,
+          meta: data
+        };
+        appendFileProgress(data.fileName, 0, data.totalChunks, 'received');
+      }
+      else if (data.type === 'file-chunk') {
+        const buf = fileBuffers[data.fileName];
+        if (!buf) return;
+        // Decrypt chunk
+        const bytes = CryptoJS.AES.decrypt(data.chunkData, SECRET_KEY);
+        const chunkStr = bytes.toString(CryptoJS.enc.Utf8);
+        // Convert base64 back to binary
+        const binaryStr = atob(chunkStr);
+        const bytes_arr = new Uint8Array(binaryStr.length);
+        for (let i = 0; i < binaryStr.length; i++) bytes_arr[i] = binaryStr.charCodeAt(i);
+        
+        buf.chunks[data.index] = bytes_arr;
+        buf.received++;
+        updateFileProgress(data.fileName, buf.received, buf.total);
+        
+        // All chunks received - assemble file
+        if (buf.received === buf.total) {
+          assembleFile(data.fileName, buf);
+          delete fileBuffers[data.fileName];
+        }
+      }
+      else if (data.type === 'voice') {
+        // data.audioData is encrypted base64 of the audio blob
+        const bytes = CryptoJS.AES.decrypt(data.audioData, SECRET_KEY);
+        const b64 = bytes.toString(CryptoJS.enc.Utf8);
+        const binaryStr = atob(b64);
+        const bytes_arr = new Uint8Array(binaryStr.length);
+        for (let i = 0; i < binaryStr.length; i++) bytes_arr[i] = binaryStr.charCodeAt(i);
+        const blob = new Blob([bytes_arr], { type: 'audio/webm' });
+        const audioUrl = URL.createObjectURL(blob);
+        appendVoiceMessage(audioUrl, data.duration, 'received');
       }
     } catch(e) { console.error("Data error", e); }
   });
+  
   conn.on('close', () => { isDataReady = false; updateDataStatus(false); toast("Data Connection Closed"); });
 }
 
@@ -288,33 +361,278 @@ function sendText() {
 document.getElementById('btnSend').addEventListener('click', sendText);
 document.getElementById('msgInput').addEventListener('keypress', (e) => { if(e.key==='Enter') sendText(); });
 
-document.getElementById('btnAttach').addEventListener('click', () => document.getElementById('fileInput').click());
-document.getElementById('fileInput').addEventListener('change', (e) => {
+// ========== FILE TRANSFER (REAL) ==========
+document.getElementById('btnAttach').addEventListener('click', () => {
+  if (!isDataReady) return toast("Wait for Data Link!");
+  document.getElementById('fileInput').click();
+});
+
+document.getElementById('fileInput').addEventListener('change', async (e) => {
   const file = e.target.files[0];
-  if(file && isDataReady) {
-    conn.send({ type: 'file', fileName: file.name });
-    appendMessage(`📎 Sent Secure File: ${file.name}`, 'sent');
+  if (!file) return;
+  
+  // Limit to 2MB for stability
+  if (file.size > 2 * 1024 * 1024) {
+    toast("Max file size: 2MB");
     e.target.value = '';
-  } else if (!isDataReady) { toast("Wait for Data Link!"); }
+    return;
+  }
+  
+  toast("Encrypting & Sending file...");
+  appendFileProgress(file.name, 0, 0, 'sent');
+  
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    const uint8 = new Uint8Array(arrayBuffer);
+    
+    // Convert to base64 for encryption
+    let binary = '';
+    for (let i = 0; i < uint8.length; i++) binary += String.fromCharCode(uint8[i]);
+    const base64 = btoa(binary);
+    
+    const totalChunks = Math.ceil(base64.length / CHUNK_SIZE);
+    
+    // Send metadata
+    conn.send({
+      type: 'file-meta',
+      fileName: file.name,
+      fileSize: file.size,
+      fileType: file.type,
+      totalChunks: totalChunks
+    });
+    
+    // Send encrypted chunks
+    for (let i = 0; i < totalChunks; i++) {
+      const chunk = base64.substr(i * CHUNK_SIZE, CHUNK_SIZE);
+      const encrypted = CryptoJS.AES.encrypt(chunk, SECRET_KEY).toString();
+      conn.send({
+        type: 'file-chunk',
+        fileName: file.name,
+        index: i,
+        chunkData: encrypted
+      });
+      updateFileProgress(file.name, i + 1, totalChunks, 'sent');
+    }
+    
+    toast("File sent securely!");
+  } catch(err) {
+    console.error(err);
+    toast("File send failed");
+  }
+  
+  e.target.value = '';
 });
 
-document.getElementById('btnMic').addEventListener('click', () => {
-  if(isDataReady) {
-    conn.send({ type: 'voice' });
-    appendMessage(`🎤 Sent Secure Voice Note`, 'sent');
-    toast("Voice Note Sent Securely!");
-  } else { toast("Wait for Data Link!"); }
-});
+function assembleFile(fileName, buf) {
+  // Combine all chunks
+  const totalLength = buf.chunks.reduce((acc, chunk) => acc + chunk.length, 0);
+  const combined = new Uint8Array(totalLength);
+  let offset = 0;
+  for (const chunk of buf.chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.length;
+  }
+  
+  const blob = new Blob([combined], { type: buf.meta.fileType || 'application/octet-stream' });
+  const url = URL.createObjectURL(blob);
+  
+  // Replace progress message with download link
+  replaceFileWithDownload(fileName, url, buf.meta.fileSize, 'received');
+  toast("File received! Tap to download.");
+}
 
+// ========== VOICE RECORDING (REAL) ==========
+document.getElementById('btnMic').addEventListener('click', startRecording);
+document.getElementById('btnStopRec').addEventListener('click', stopRecording);
+
+async function startRecording() {
+  if (!isDataReady) return toast("Wait for Data Link!");
+  
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+    recordedChunks = [];
+    isRecording = true;
+    recSeconds = 0;
+    
+    mediaRecorder.ondataavailable = (e) => {
+      if (e.data.size > 0) recordedChunks.push(e.data);
+    };
+    
+    mediaRecorder.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      sendVoiceNote();
+    };
+    
+    mediaRecorder.start();
+    document.getElementById('recIndicator').classList.add('active');
+    recInterval = setInterval(() => {
+      recSeconds++;
+      const m = Math.floor(recSeconds / 60);
+      const s = recSeconds % 60;
+      document.getElementById('recTimer').textContent = `${m}:${s.toString().padStart(2, '0')}`;
+      // Auto stop at 30 seconds
+      if (recSeconds >= 30) stopRecording();
+    }, 1000);
+  } catch(err) {
+    toast("Mic permission denied!");
+  }
+}
+
+function stopRecording() {
+  if (!isRecording || !mediaRecorder) return;
+  isRecording = false;
+  clearInterval(recInterval);
+  mediaRecorder.stop();
+  document.getElementById('recIndicator').classList.remove('active');
+}
+
+async function sendVoiceNote() {
+  const blob = new Blob(recordedChunks, { type: 'audio/webm' });
+  const duration = recSeconds;
+  
+  // Show sending indicator
+  appendVoiceMessage(null, duration, 'sent', true);
+  
+  try {
+    const arrayBuffer = await blob.arrayBuffer();
+    const uint8 = new Uint8Array(arrayBuffer);
+    let binary = '';
+    for (let i = 0; i < uint8.length; i++) binary += String.fromCharCode(uint8[i]);
+    const base64 = btoa(binary);
+    
+    const encrypted = CryptoJS.AES.encrypt(base64, SECRET_KEY).toString();
+    conn.send({ type: 'voice', audioData: encrypted, duration: duration });
+    
+    // Replace loading voice with playable one
+    const audioUrl = URL.createObjectURL(blob);
+    replaceVoiceWithPlayer(duration, audioUrl, 'sent');
+    toast("Voice note sent!");
+  } catch(err) {
+    console.error(err);
+    toast("Voice send failed");
+  }
+}
+
+// ========== UI RENDERING ==========
 function appendMessage(text, type) {
   const box = document.getElementById('msgBox');
   const div = document.createElement('div');
   div.className = `msg ${type}`;
-  div.innerHTML = text;
+  div.textContent = text;
   box.appendChild(div);
   box.scrollTop = box.scrollHeight;
 }
 
+function appendFileProgress(fileName, received, total, type) {
+  const box = document.getElementById('msgBox');
+  const div = document.createElement('div');
+  div.className = `msg ${type} file-msg`;
+  div.id = `file-${fileName}`;
+  div.innerHTML = `
+    <div class="file-name"><i class="fa-solid fa-file"></i> ${fileName}</div>
+    <div class="file-progress" id="fileprog-${fileName}">Preparing... 0/${total}</div>
+  `;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+function updateFileProgress(fileName, received, total, type) {
+  const el = document.getElementById(`fileprog-${fileName}`);
+  if (el) {
+    const pct = Math.round((received / total) * 100);
+    el.textContent = `Transferring... ${pct}% (${received}/${total})`;
+  }
+}
+
+function replaceFileWithDownload(fileName, url, size, type) {
+  const el = document.getElementById(`file-${fileName}`);
+  if (!el) {
+    // If progress element not found, create new
+    const box = document.getElementById('msgBox');
+    const div = document.createElement('div');
+    div.className = `msg ${type} file-msg`;
+    div.innerHTML = `
+      <div class="file-name"><i class="fa-solid fa-file"></i> ${fileName}</div>
+      <a href="${url}" download="${fileName}" class="file-download"><i class="fa-solid fa-download"></i> Download (${formatSize(size)})</a>
+    `;
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+    return;
+  }
+  el.innerHTML = `
+    <div class="file-name"><i class="fa-solid fa-file"></i> ${fileName}</div>
+    <a href="${url}" download="${fileName}" class="file-download"><i class="fa-solid fa-download"></i> Download (${formatSize(size)})</a>
+  `;
+  const box = document.getElementById('msgBox');
+  box.scrollTop = box.scrollHeight;
+}
+
+function appendVoiceMessage(audioUrl, duration, type, isLoading = false) {
+  const box = document.getElementById('msgBox');
+  const div = document.createElement('div');
+  div.className = `msg ${type} voice-msg`;
+  const id = 'voice-' + Date.now();
+  div.id = id;
+  
+  const durText = `${Math.floor(duration/60)}:${(duration%60).toString().padStart(2,'0')}`;
+  
+  if (isLoading) {
+    div.innerHTML = `
+      <button class="voice-play"><i class="fa-solid fa-spinner fa-spin"></i></button>
+      <div class="voice-wave"></div>
+      <div class="voice-duration">${durText}</div>
+    `;
+  } else {
+    div.innerHTML = `
+      <button class="voice-play" onclick="togglePlay(this, '${audioUrl}')"><i class="fa-solid fa-play"></i></button>
+      <div class="voice-wave"></div>
+      <div class="voice-duration">${durText}</div>
+    `;
+  }
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+function replaceVoiceWithPlayer(duration, audioUrl, type) {
+  const box = document.getElementById('msgBox');
+  const voices = box.querySelectorAll('.voice-msg');
+  const last = voices[voices.length - 1];
+  if (last) {
+    const durText = `${Math.floor(duration/60)}:${(duration%60).toString().padStart(2,'0')}`;
+    last.innerHTML = `
+      <button class="voice-play" onclick="togglePlay(this, '${audioUrl}')"><i class="fa-solid fa-play"></i></button>
+      <div class="voice-wave"></div>
+      <div class="voice-duration">${durText}</div>
+    `;
+  }
+}
+
+// Global play function
+window.togglePlay = function(btn, url) {
+  const icon = btn.querySelector('i');
+  if (btn._audio && !btn._audio.paused) {
+    btn._audio.pause();
+    icon.className = 'fa-solid fa-play';
+    return;
+  }
+  
+  const audio = btn._audio || new Audio(url);
+  btn._audio = audio;
+  audio.play();
+  icon.className = 'fa-solid fa-pause';
+  
+  audio.onended = () => { icon.className = 'fa-solid fa-play'; };
+  audio.onpause = () => { icon.className = 'fa-solid fa-play'; };
+};
+
+function formatSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + ' KB';
+  return (bytes/(1024*1024)).toFixed(1) + ' MB';
+}
+
+// ========== VIDEO CALL ==========
 document.getElementById('btnStartCall').addEventListener('click', () => {
   if(!conn) return toast("Connect first!");
   document.getElementById('callPartnerName').textContent = document.getElementById('partnerName').textContent;
@@ -357,10 +675,12 @@ document.getElementById('btnToggleVideo').addEventListener('click', function() {
   this.style.background = isVideoOff ? '#ff4757' : '#333';
 });
 
+// ========== PANIC ==========
 document.getElementById('btnPanic').addEventListener('click', () => document.getElementById('modalPanic').classList.add('active'));
 document.getElementById('btnCancelPanic').addEventListener('click', () => document.getElementById('modalPanic').classList.remove('active'));
 document.getElementById('btnConfirmPanic').addEventListener('click', () => { localStorage.clear(); if(peer) peer.destroy(); location.reload(); });
 
+// ========== NAV ==========
 document.getElementById('btnBack').addEventListener('click', () => show('dashboard'));
 document.getElementById('btnAdd').addEventListener('click', () => document.getElementById('modalConnect').classList.add('active'));
 document.getElementById('btnCancelConnect').addEventListener('click', () => document.getElementById('modalConnect').classList.remove('active'));
