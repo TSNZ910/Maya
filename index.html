@@ -9,6 +9,8 @@
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <!-- REAL-TIME P2P ENGINE -->
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
 </head>
 <body>
 
@@ -49,6 +51,7 @@
     <div id="modal-add-contact" class="modal">
         <div class="modal-content">
             <h3>Establish Secure Link</h3>
+            <p style="color:#8b949e; font-size:0.8rem; margin-bottom:15px;">Enter their exact Nexus ID</p>
             <input type="text" id="input-contact-id" placeholder="@nx_...">
             <button id="btn-connect" class="action-btn">Connect & Open Chat</button>
             <button id="btn-close-modal" class="text-btn">Cancel</button>
@@ -62,13 +65,12 @@
             <div class="chat-user-info">
                 <span id="chat-partner-id">Unknown</span>
                 <div class="status-container">
-                    <span id="network-dot" class="status-dot online"></span>
-                    <span id="network-status-text" class="e2ee-badge">P2P Encrypted</span>
+                    <span id="network-dot" class="status-dot mesh"></span>
+                    <span id="network-status-text" class="e2ee-badge" style="color:#ffa500;">Connecting...</span>
                 </div>
             </div>
             <div class="header-actions">
                 <button id="btn-panic" class="icon-btn panic-btn"><i class="fa-solid fa-shield-virus"></i></button>
-                <button id="btn-start-call" class="icon-btn"><i class="fa-solid fa-video"></i></button>
             </div>
         </header>
 
@@ -96,22 +98,6 @@
         </footer>
     </div>
 
-    <!-- SCREEN 4: Full Screen Call UI -->
-    <div id="screen-call" class="call-ui hidden">
-        <div class="call-background"></div>
-        <div class="call-info">
-            <div class="call-avatar"><i class="fa-solid fa-user-secret"></i></div>
-            <h2 id="call-partner-name">Unknown</h2>
-            <p id="call-status">Establishing Secure Tunnel...</p>
-            <p id="call-timer" class="hidden">00:00</p>
-        </div>
-        <div class="call-controls">
-            <button class="call-btn mute-btn"><i class="fa-solid fa-microphone-slash"></i></button>
-            <button class="call-btn video-btn"><i class="fa-solid fa-video-slash"></i></button>
-            <button id="btn-end-call" class="call-btn end-btn"><i class="fa-solid fa-phone-slash"></i></button>
-        </div>
-    </div>
-
     <!-- MODAL: Panic Confirmation -->
     <div id="modal-panic" class="modal">
         <div class="modal-content panic-modal">
@@ -121,13 +107,6 @@
             <button id="btn-confirm-panic" class="action-btn panic-confirm-btn">INITIATE WIPE</button>
             <button id="btn-cancel-panic" class="text-btn">Abort</button>
         </div>
-    </div>
-
-    <!-- PWA Install Prompt -->
-    <div id="install-prompt" class="install-prompt hidden">
-        <span>Install Nexus-Z for offline access</span>
-        <button id="btn-install">Install</button>
-        <button id="btn-dismiss-install"><i class="fa-solid fa-xmark"></i></button>
     </div>
 
     <div id="toast" class="toast">Action Successful</div>
