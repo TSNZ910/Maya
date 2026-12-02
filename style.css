@@ -102,3 +102,44 @@ h1 { text-align: center; font-size: 42px; color: #00d4ff; margin-bottom: 10px; }
     .main-content { display: none; }
     .main-content.mobile-active { display: flex; position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 10; }
 }
+/* ==========================================
+   SECURITY HARDENING CSS
+   ========================================== */
+
+/* 1. Anti-Screenshot & Selection Block */
+body {
+    -webkit-user-select: none; /* Safari */
+    -ms-user-select: none; /* IE 10 and IE 11 */
+    user-select: none; /* Standard syntax */
+    -webkit-user-drag: none;
+}
+
+/* Allow selection only in input fields (taaki user type kar sake) */
+input, textarea {
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+/* 2. Screenshot Blur Effect (Jab user tab switch kare ya screenshot le) */
+.blur-screen {
+    filter: blur(15px);
+    pointer-events: none;
+    transition: filter 0.2s ease;
+}
+
+/* 3. Brute Force Lockout Overlay */
+#lockout-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0,0,0,0.95);
+    z-index: 9999;
+    color: #ff4444;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+#lockout-overlay.active { display: flex; }
+#lockout-overlay h1 { font-size: 40px; margin-bottom: 20px; }
+#lockout-overlay p { font-size: 18px; color: #fff; }
