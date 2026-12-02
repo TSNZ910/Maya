@@ -152,14 +152,8 @@ function updateStatus(status, isConnected) {
 
 // --- APP LOGIC ---
 window.onload = function() {
-  const saved = localStorage.getItem('nexus_id');
-  const savedPeer = localStorage.getItem('nexus_peer_id');
-  if (saved && savedPeer) {
-    document.getElementById('myIdText').textContent = saved;
-    myPeerId = savedPeer;
-    initPeer(myPeerId);
-    show('dashboard');
-  }
+  // Hum auto-login hata rahe hain taaki ID clash na ho. User ko har baar Generate dabana hoga.
+  // Ye sabse safe tareeka hai testing ke liye.
 };
 
 // Generate ID & Start P2P Node
@@ -167,12 +161,10 @@ document.getElementById('btnStart').addEventListener('click', function() {
   document.getElementById('btnStart').style.display = 'none';
   document.getElementById('loadingText').style.display = 'block';
   
+  // Har baar naya random ID generate karo taaki error na aaye
   const num = Math.floor(Math.random() * 90000000) + 10000000;
   const displayId = '@nx_' + num;
-  const peerId = 'nxz' + num; // PeerJS compatible ID
-  
-  localStorage.setItem('nexus_id', displayId);
-  localStorage.setItem('nexus_peer_id', peerId);
+  const peerId = 'nxz' + num; 
   
   document.getElementById('myIdText').textContent = displayId;
   myPeerId = peerId;
@@ -182,13 +174,15 @@ document.getElementById('btnStart').addEventListener('click', function() {
 
 // Initialize PeerJS
 function initPeer(id) {
+  // Agar purana peer hai toh destroy karo
+  if (peer) peer.destroy();
+
   peer = new Peer(id);
   
   peer.on('open', function(id) {
     console.log('My P2P ID is: ' + id);
-    if(document.getElementById('loadingText').style.display === 'block') {
-        show('dashboard');
-    }
+    show('dashboard');
+    toast("Node Active!");
   });
 
   // Jab koi humse connect kare
@@ -200,9 +194,16 @@ function initPeer(id) {
 
   peer.on('error', function(err) {
     console.error(err);
-    toast("Connection Error. Try again.");
     document.getElementById('btnStart').style.display = 'block';
     document.getElementById('loadingText').style.display = 'none';
+    
+    if (err.type === 'unavailable-id') {
+        toast("ID Busy! Generating new...");
+        // Auto retry with new ID
+        setTimeout(() => document.getElementById('btnStart').click(), 1000);
+    } else {
+        toast("Network Error. Check Internet.");
+    }
   });
 }
 
@@ -251,7 +252,6 @@ function setupConnection() {
   });
 
   conn.on('data', function(data) {
-    // Data receive hua -> Decrypt karo
     try {
       const bytes = CryptoJS.AES.decrypt(data, SECRET_KEY);
       const originalText = bytes.toString(CryptoJS.enc.Utf8);
@@ -289,13 +289,9 @@ function sendMsg() {
     return;
   }
 
-  // 1. Encrypt
   const encryptedText = CryptoJS.AES.encrypt(text, SECRET_KEY).toString();
-  
-  // 2. Send via P2P
   conn.send(encryptedText);
 
-  // 3. Show locally
   const box = document.getElementById('msgBox');
   const sent = document.createElement('div');
   sent.className = 'msg sent';
