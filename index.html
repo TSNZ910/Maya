@@ -140,7 +140,7 @@ function toast(msg) {
   const t = document.getElementById('toast');
   t.textContent = msg;
   t.classList.add('show');
-  setTimeout(() => t.classList.remove('show'), 2000);
+  setTimeout(() => t.classList.remove('show'), 3000);
 }
 
 function updateStatus(status, isConnected) {
@@ -151,17 +151,12 @@ function updateStatus(status, isConnected) {
 }
 
 // --- APP LOGIC ---
-window.onload = function() {
-  // Hum auto-login hata rahe hain taaki ID clash na ho. User ko har baar Generate dabana hoga.
-  // Ye sabse safe tareeka hai testing ke liye.
-};
 
 // Generate ID & Start P2P Node
 document.getElementById('btnStart').addEventListener('click', function() {
   document.getElementById('btnStart').style.display = 'none';
   document.getElementById('loadingText').style.display = 'block';
   
-  // Har baar naya random ID generate karo taaki error na aaye
   const num = Math.floor(Math.random() * 90000000) + 10000000;
   const displayId = '@nx_' + num;
   const peerId = 'nxz' + num; 
@@ -172,20 +167,26 @@ document.getElementById('btnStart').addEventListener('click', function() {
   initPeer(peerId);
 });
 
-// Initialize PeerJS
+// Initialize PeerJS with STUN Servers (Fixes Network Error)
 function initPeer(id) {
-  // Agar purana peer hai toh destroy karo
   if (peer) peer.destroy();
 
-  peer = new Peer(id);
+  peer = new Peer(id, {
+    debug: 1,
+    config: {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:global.stun.twilio.com:3478' }
+      ]
+    }
+  });
   
   peer.on('open', function(id) {
     console.log('My P2P ID is: ' + id);
     show('dashboard');
-    toast("Node Active!");
+    toast("Node Active & Online!");
   });
 
-  // Jab koi humse connect kare
   peer.on('connection', function(c) {
     conn = c;
     setupConnection();
@@ -198,11 +199,11 @@ function initPeer(id) {
     document.getElementById('loadingText').style.display = 'none';
     
     if (err.type === 'unavailable-id') {
-        toast("ID Busy! Generating new...");
-        // Auto retry with new ID
-        setTimeout(() => document.getElementById('btnStart').click(), 1000);
+        toast("ID Busy! Try again.");
+    } else if (err.type === 'network') {
+        toast("Network Error! Use HTTPS (GitHub Link).");
     } else {
-        toast("Network Error. Check Internet.");
+        toast("Error: " + err.type);
     }
   });
 }
