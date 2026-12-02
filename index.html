@@ -246,12 +246,17 @@ h1 { font-size:28px; letter-spacing:2px; margin-bottom:10px; }
 
 <script>
 const SECRET_KEY = "nexus_z_ultimate_key_2024";
-const GUN_INBOX = 'nexus_z_secure_inbox_v2';
+const GUN_INBOX = 'nexus_z_secure_inbox_v3';
 
-// Initialize Gun.js with proper configuration
+// Initialize Gun.js with MULTIPLE reliable servers
 const gun = Gun({
-  peers: ['https://gun-manhattan.herokuapp.com/gun'],
-  localStorage: false
+  peers: [
+    'https://gun-manhattan.herokuapp.com/gun',
+    'https://peer.wallie.io/gun',
+    'https://gundb.dev/gun'
+  ],
+  localStorage: true,
+  radisk: true
 });
 
 let peer = null, connections = {}, currentPeerId = null, myDisplayId = null, myPeerId = null;
@@ -259,6 +264,15 @@ let localStream = null, currentCall = null, incomingCall = null;
 let mediaRecorder = null, recordedChunks = [], isRecording = false, recInterval = null, recSeconds = 0;
 let audioCtx = null, ringInterval = null;
 let gunListener = null;
+let gunConnected = false;
+
+// Check Gun connection
+gun.on('in', (msg) => {
+  if (!gunConnected) {
+    gunConnected = true;
+    console.log('✅ Gun.js connected!');
+  }
+});
 
 function showScreen(id) { document.querySelectorAll('.app-screen').forEach(s => s.classList.remove('active')); document.getElementById(id).classList.add('active'); }
 function toast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 3000); }
@@ -376,20 +390,16 @@ function renderCalls() {
 document.getElementById('btnClearCalls').addEventListener('click', () => { if(confirm("Clear?")) { localStorage.removeItem('nexus_call_history'); renderCalls(); } });
 function renderSettings() { document.getElementById('settingsMyId').textContent = myDisplayId || 'Not generated'; }
 
-// --- FIXED GUN.JS INBOX LOGIC ---
+// --- IMPROVED GUN.JS INBOX LOGIC ---
 function checkGunInbox() {
     if (!myPeerId) return;
-    console.log('Checking Gun inbox for:', myPeerId);
+    console.log('🔍 Checking Gun inbox for:', myPeerId);
     
-    // Stop previous listener if exists
-    if (gunListener) {
-        gunListener.off();
-    }
+    if (gunListener) gunListener.off();
     
-    // Listen for new messages
     gunListener = gun.get(GUN_INBOX).get(myPeerId).map().on((data, key) => {
         if (data && data.d && data.t && !data.read) {
-            console.log('New message from Gun:', key);
+            console.log('📩 New message from Gun:', key, data);
             processGunMessage(data, key);
         }
     });
@@ -397,12 +407,11 @@ function checkGunInbox() {
 
 function processGunMessage(data, key) {
     try {
-        // Decrypt the message
         const bytes = CryptoJS.AES.decrypt(data.d, SECRET_KEY);
         const decryptedStr = bytes.toString(CryptoJS.enc.Utf8);
         
         if (!decryptedStr) {
-            console.error('Decryption failed');
+            console.error('❌ Decryption failed');
             return;
         }
         
@@ -411,9 +420,7 @@ function processGunMessage(data, key) {
         if (data.t === 'text') {
             msgObj.text = decryptedStr;
             saveMessage(data.from, msgObj);
-            if (currentPeerId === data.from) {
-                renderMessage(msgObj);
-            }
+            if (currentPeerId === data.from) renderMessage(msgObj);
             updateContactLast(data.from, msgObj.text);
         } else if (data.t === 'voice') {
             const binaryStr = atob(decryptedStr); 
@@ -424,9 +431,7 @@ function processGunMessage(data, key) {
             msgObj.audioUrl = audioUrl; 
             msgObj.duration = data.meta?.duration || 0;
             saveMessage(data.from, msgObj);
-            if (currentPeerId === data.from) {
-                renderMessage(msgObj);
-            }
+            if (currentPeerId === data.from) renderMessage(msgObj);
             updateContactLast(data.from, '🎤 Voice');
         } else if (data.t === 'file') {
             const binaryStr = atob(decryptedStr); 
@@ -437,32 +442,40 @@ function processGunMessage(data, key) {
             msgObj.fileName = data.meta?.fileName || 'file'; 
             msgObj.downloadUrl = url;
             saveMessage(data.from, msgObj);
-            if (currentPeerId === data.from) {
-                renderMessage(msgObj);
-            }
+            if (currentPeerId === data.from) renderMessage(msgObj);
             updateContactLast(data.from, '📎 File');
         }
         
-        // Mark as read (don't delete immediately)
-        gun.get(GUN_INBOX).get(myPeerId).get(key).put({ ...data, read: true });
+        // Mark as read after 5 seconds (give time to process)
+        setTimeout(() => {
+            gun.get(GUN_INBOX).get(myPeerId).get(key).put({ ...data, read: true });
+        }, 5000);
         
-        toast("New message received!");
+        toast("✅ New message received!");
         renderAllTabs();
         
     } catch(e) { 
-        console.error("Gun decrypt error", e); 
+        console.error("❌ Gun decrypt error", e); 
     }
 }
 
 function sendToGun(targetPeerId, encryptedData, type, meta = {}) {
-    console.log('Sending to Gun inbox:', targetPeerId);
-    gun.get(GUN_INBOX).get(targetPeerId).set({
+    console.log('📤 Sending to Gun inbox:', targetPeerId);
+    const msgId = Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+    
+    gun.get(GUN_INBOX).get(targetPeerId).get(msgId).put({
         d: encryptedData,
         t: type,
         ts: Date.now(),
         from: myPeerId,
         meta: meta,
         read: false
+    }, (ack) => {
+        if (ack.ok) {
+            console.log('✅ Message saved to Gun:', msgId);
+        } else {
+            console.error('❌ Failed to save to Gun:', ack);
+        }
     });
 }
 
@@ -573,11 +586,12 @@ function sendText() {
       const encrypted = CryptoJS.AES.encrypt(text, SECRET_KEY).toString();
       conn.send({ type: 'text', payload: encrypted });
       msg.pending = false;
+      toast("Sent directly! ✓");
   } else {
       const encrypted = CryptoJS.AES.encrypt(text, SECRET_KEY).toString();
       sendToGun(currentPeerId, encrypted, 'text');
       msg.pending = false;
-      toast("Sent to Cloud Inbox! ✓");
+      toast("Sent to Cloud Inbox! ☁️");
   }
   saveMessage(currentPeerId, msg); renderMessage(msg); updateContactLast(currentPeerId, text); input.value = '';
 }
@@ -599,10 +613,11 @@ document.getElementById('fileInput').addEventListener('change', async (e) => {
   if (conn && conn.open) {
       conn.send({ type: 'file', fileName:file.name, fileType:file.type, fileData:encrypted });
       msg.pending = false;
+      toast("File sent directly! ✓");
   } else {
       sendToGun(currentPeerId, encrypted, 'file', { fileName: file.name, fileType: file.type });
       msg.pending = false;
-      toast("File sent to Cloud Inbox! ✓");
+      toast("File sent to Cloud! ☁️");
   }
   saveMessage(currentPeerId, msg); renderMessage(msg); updateContactLast(currentPeerId, '📎 File'); e.target.value = '';
 });
@@ -633,10 +648,11 @@ async function sendVoiceNote() {
       conn.send({ type: 'voice', audioData:encrypted, duration });
       msg.pending = false;
       const audioUrl = URL.createObjectURL(blob); msg.audioUrl = audioUrl;
+      toast("Voice sent directly! ✓");
   } else {
       sendToGun(currentPeerId, encrypted, 'voice', { duration: duration });
       msg.pending = false;
-      toast("Voice sent to Cloud Inbox! ✓");
+      toast("Voice sent to Cloud! ☁️");
   }
   saveMessage(currentPeerId, msg); renderMessage(msg); updateContactLast(currentPeerId, '🎤 Voice');
 }
@@ -749,8 +765,7 @@ function initPeer(id) {
   peer = new Peer(id, { config: { iceServers: [{ urls:'stun:stun.l.google.com:19302' }] } });
   peer.on('open', () => { 
       renderAllTabs(); 
-      // Wait a bit for Gun to initialize, then check inbox
-      setTimeout(() => checkGunInbox(), 1000);
+      setTimeout(() => checkGunInbox(), 2000);
   });
   peer.on('connection', (conn) => { connections[conn.peer] = conn; setupConnection(conn, conn.peer); renderAllTabs(); });
   setupPeerCallHandler();
