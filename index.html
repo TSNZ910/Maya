@@ -1,219 +1,315 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Nexus-Z</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <style>
-        /* --- CSS DESIGN --- */
-        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
-        body { background-color: #0d1117; color: #e6edf3; height: 100vh; overflow: hidden; }
-        
-        .screen { display: none; height: 100%; flex-direction: column; animation: fadeIn 0.4s ease; }
-        .screen.active { display: flex; }
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Nexus-Z</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<!-- Encryption Library -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+<!-- P2P Real-Time Engine -->
+<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; font-family: Arial, sans-serif; }
+body { background:#0d1117; color:#fff; height:100vh; overflow:hidden; }
 
-        /* Onboarding */
-        #screen-onboarding { justify-content: center; align-items: center; text-align: center; padding: 20px; }
-        .logo-icon { font-size: 4rem; color: #00ff88; margin-bottom: 15px; }
-        h1 { font-size: 2.5rem; letter-spacing: 3px; color: #fff; margin-bottom: 10px; }
-        .disclaimer { color: #8b949e; font-size: 0.8rem; margin-top: 20px; }
-        .glow-btn { margin-top: 40px; padding: 15px 30px; background: transparent; color: #00ff88; border: 2px solid #00ff88; border-radius: 50px; font-size: 1rem; cursor: pointer; box-shadow: 0 0 15px rgba(0,255,136,0.2); }
-        .glow-btn:active { background: #00ff88; color: #0d1117; }
+.screen { display:none; height:100%; flex-direction:column; }
+.screen.active { display:flex; }
 
-        /* Dashboard */
-        .header { display: flex; justify-content: space-between; align-items: center; padding: 15px 20px; background: #161b22; border-bottom: 1px solid #30363d; }
-        .user-id { color: #00ff88; font-weight: bold; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
-        .icon-btn { background: none; border: none; color: #8b949e; font-size: 1.2rem; cursor: pointer; }
-        
-        .main-area { flex: 1; display: flex; justify-content: center; align-items: center; }
-        .empty-state { text-align: center; color: #8b949e; }
-        .empty-state i { font-size: 3rem; margin-bottom: 15px; opacity: 0.5; }
+/* Onboarding */
+#onboarding { justify-content:center; align-items:center; text-align:center; padding:20px; }
+.logo { font-size:80px; color:#00ff88; margin-bottom:20px; }
+h1 { font-size:36px; letter-spacing:4px; margin-bottom:10px; }
+.sub { color:#8b949e; font-size:14px; margin-bottom:40px; }
+.btn-main { padding:16px 32px; background:transparent; color:#00ff88; border:2px solid #00ff88; border-radius:30px; font-size:16px; cursor:pointer; }
+.btn-main:active { background:#00ff88; color:#0d1117; }
+.loading-text { color:#00ff88; margin-top:15px; font-size:14px; display:none; }
 
-        .fab-container { position: fixed; bottom: 30px; right: 30px; z-index: 10; }
-        .fab { width: 60px; height: 60px; border-radius: 50%; background: #00ff88; color: #0d1117; border: none; font-size: 1.5rem; cursor: pointer; box-shadow: 0 5px 15px rgba(0,255,136,0.4); display: flex; justify-content: center; align-items: center; }
+/* Dashboard */
+.topbar { display:flex; justify-content:space-between; align-items:center; padding:16px 20px; background:#161b22; border-bottom:1px solid #30363d; }
+.myid { color:#00ff88; font-weight:bold; font-size:16px; display:flex; align-items:center; gap:8px; }
+.iconbtn { background:none; border:none; color:#8b949e; font-size:20px; cursor:pointer; padding:8px; }
 
-        /* Chat Screen */
-        .chat-header { display: flex; justify-content: space-between; align-items: center; padding: 15px; background: #161b22; border-bottom: 1px solid #30363d; }
-        .chat-info { text-align: center; flex: 1; }
-        .chat-name { font-weight: bold; color: #fff; font-size: 1rem; }
-        .chat-status { font-size: 0.7rem; color: #00ff88; margin-top: 2px; }
-        
-        .chat-box { flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
-        .msg { max-width: 75%; padding: 12px 16px; border-radius: 18px; font-size: 0.95rem; line-height: 1.4; }
-        .msg.sent { align-self: flex-end; background: #00ff88; color: #0d1117; border-bottom-right-radius: 4px; }
-        .msg.received { align-self: flex-start; background: #21262d; color: #e6edf3; border-bottom-left-radius: 4px; }
+.center { flex:1; display:flex; justify-content:center; align-items:center; }
+.empty { text-align:center; color:#8b949e; }
+.empty i { font-size:60px; margin-bottom:15px; opacity:0.5; }
 
-        .input-area { display: flex; align-items: center; padding: 12px; background: #161b22; gap: 10px; border-top: 1px solid #30363d; }
-        .input-area input { flex: 1; padding: 12px 15px; background: #0d1117; border: 1px solid #30363d; color: #fff; border-radius: 25px; outline: none; font-size: 0.95rem; }
-        .send-btn { color: #00ff88; font-size: 1.3rem; background: none; border: none; cursor: pointer; }
+.fab { position:fixed; bottom:30px; right:30px; width:60px; height:60px; border-radius:50%; background:#00ff88; color:#0d1117; border:none; font-size:28px; cursor:pointer; box-shadow:0 4px 15px rgba(0,255,136,0.5); display:flex; justify-content:center; align-items:center; z-index:50; }
 
-        /* Modal */
-        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); justify-content: center; align-items: center; z-index: 100; }
-        .modal.active { display: flex; }
-        .modal-box { background: #161b22; padding: 30px; border-radius: 15px; width: 85%; text-align: center; border: 1px solid #30363d; }
-        .modal-box h3 { color: #fff; margin-bottom: 20px; }
-        .modal-box input { width: 100%; padding: 14px; background: #0d1117; border: 1px solid #30363d; color: #fff; border-radius: 10px; margin-bottom: 20px; font-size: 1rem; }
-        .action-btn { width: 100%; padding: 14px; background: #00ff88; color: #0d1117; border: none; border-radius: 10px; font-weight: bold; font-size: 1rem; cursor: pointer; margin-bottom: 10px; }
-        .cancel-btn { background: none; border: none; color: #8b949e; cursor: pointer; }
+/* Chat */
+.chat-top { display:flex; justify-content:space-between; align-items:center; padding:16px; background:#161b22; border-bottom:1px solid #30363d; }
+.chat-info { text-align:center; flex:1; }
+.chat-name { font-weight:bold; font-size:15px; }
+.chat-status { font-size:11px; color:#ff4757; margin-top:3px; transition: color 0.3s; }
+.chat-status.connected { color:#00ff88; }
 
-        /* Toast */
-        .toast { position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%); background: #00ff88; color: #0d1117; padding: 10px 20px; border-radius: 20px; font-weight: bold; opacity: 0; transition: 0.3s; pointer-events: none; z-index: 200; }
-        .toast.show { opacity: 1; }
-    </style>
+.messages { flex:1; padding:15px; overflow-y:auto; display:flex; flex-direction:column; gap:10px; }
+.msg { max-width:75%; padding:12px 16px; border-radius:18px; font-size:14px; line-height:1.4; word-wrap:break-word; }
+.msg.sent { align-self:flex-end; background:#00ff88; color:#0d1117; border-bottom-right-radius:4px; }
+.msg.received { align-self:flex-start; background:#21262d; color:#fff; border-bottom-left-radius:4px; }
+
+.inputbar { display:flex; align-items:center; padding:12px; background:#161b22; gap:10px; border-top:1px solid #30363d; }
+.inputbar input { flex:1; padding:12px 16px; background:#0d1117; border:1px solid #30363d; color:#fff; border-radius:25px; outline:none; font-size:14px; }
+.sendbtn { background:none; border:none; color:#00ff88; font-size:22px; cursor:pointer; padding:8px; }
+
+/* Modal */
+.modal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); justify-content:center; align-items:center; z-index:100; }
+.modal.active { display:flex; }
+.modal-box { background:#161b22; padding:30px; border-radius:15px; width:85%; text-align:center; border:1px solid #30363d; }
+.modal-box h3 { margin-bottom:20px; font-size:20px; }
+.modal-box input { width:100%; padding:14px; background:#0d1117; border:1px solid #30363d; color:#fff; border-radius:10px; margin-bottom:20px; font-size:15px; }
+.btn-action { width:100%; padding:14px; background:#00ff88; color:#0d1117; border:none; border-radius:10px; font-weight:bold; font-size:15px; cursor:pointer; margin-bottom:10px; }
+.btn-cancel { background:none; border:none; color:#8b949e; cursor:pointer; font-size:14px; }
+
+/* Toast */
+.toast { position:fixed; bottom:100px; left:50%; transform:translateX(-50%); background:#00ff88; color:#0d1117; padding:12px 24px; border-radius:25px; font-weight:bold; opacity:0; transition:0.3s; pointer-events:none; z-index:200; font-size:14px; }
+.toast.show { opacity:1; }
+</style>
 </head>
 <body>
 
-    <!-- SCREEN 1: Onboarding -->
-    <div id="screen-onboarding" class="screen active">
-        <i class="fa-solid fa-shield-halved logo-icon"></i>
-        <h1>NEXUS-Z</h1>
-        <p style="color:#8b949e;">Zero Identity. Zero Trace.</p>
-        <button id="btn-start" class="glow-btn">Generate My ID</button>
-        <p class="disclaimer">No Phone. No Email. 100% Secure.</p>
+<!-- Screen 1: Onboarding -->
+<div id="onboarding" class="screen active">
+  <i class="fa-solid fa-shield-halved logo"></i>
+  <h1>NEXUS-Z</h1>
+  <p class="sub">Zero Identity. Zero Trace.</p>
+  <button class="btn-main" id="btnStart">Generate My ID</button>
+  <p class="loading-text" id="loadingText">Establishing Secure Node...</p>
+</div>
+
+<!-- Screen 2: Dashboard -->
+<div id="dashboard" class="screen">
+  <div class="topbar">
+    <div class="myid"><i class="fa-solid fa-user-secret"></i> <span id="myIdText">Loading...</span></div>
+    <button class="iconbtn" id="btnCopy"><i class="fa-regular fa-copy"></i></button>
+  </div>
+  <div class="center">
+    <div class="empty">
+      <i class="fa-solid fa-ghost"></i>
+      <p>No active secure channels.</p>
+      <p style="font-size:12px; margin-top:10px;">Tap + to connect</p>
     </div>
+  </div>
+  <button class="fab" id="btnAdd"><i class="fa-solid fa-plus"></i></button>
+</div>
 
-    <!-- SCREEN 2: Dashboard -->
-    <div id="screen-dashboard" class="screen">
-        <div class="header">
-            <div class="user-id"><i class="fa-solid fa-user-secret"></i> <span id="my-id">Loading...</span></div>
-            <button class="icon-btn" id="btn-copy"><i class="fa-regular fa-copy"></i></button>
-        </div>
-        <div class="main-area">
-            <div class="empty-state">
-                <i class="fa-solid fa-ghost"></i>
-                <p>No active secure channels.</p>
-            </div>
-        </div>
-        <div class="fab-container">
-            <button class="fab" id="btn-add"><i class="fa-solid fa-plus"></i></button>
-        </div>
+<!-- Screen 3: Chat -->
+<div id="chat" class="screen">
+  <div class="chat-top">
+    <button class="iconbtn" id="btnBack"><i class="fa-solid fa-arrow-left"></i></button>
+    <div class="chat-info">
+      <div class="chat-name" id="partnerName">Unknown</div>
+      <div class="chat-status" id="connStatus"><i class="fa-solid fa-circle"></i> Connecting...</div>
     </div>
+    <button class="iconbtn"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+  </div>
+  <div class="messages" id="msgBox"></div>
+  <div class="inputbar">
+    <button class="iconbtn"><i class="fa-solid fa-paperclip"></i></button>
+    <input type="text" id="msgInput" placeholder="Type a secure message...">
+    <button class="sendbtn" id="btnSend"><i class="fa-solid fa-paper-plane"></i></button>
+  </div>
+</div>
 
-    <!-- SCREEN 3: Chat -->
-    <div id="screen-chat" class="screen">
-        <div class="chat-header">
-            <button class="icon-btn" id="btn-back"><i class="fa-solid fa-arrow-left"></i></button>
-            <div class="chat-info">
-                <div class="chat-name" id="partner-name">Unknown</div>
-                <div class="chat-status"><i class="fa-solid fa-lock"></i> End-to-End Encrypted</div>
-            </div>
-            <button class="icon-btn"><i class="fa-solid fa-ellipsis-vertical"></i></button>
-        </div>
-        <div class="chat-box" id="chat-box">
-            <!-- Messages will come here -->
-        </div>
-        <div class="input-area">
-            <button class="icon-btn"><i class="fa-solid fa-paperclip"></i></button>
-            <input type="text" id="msg-input" placeholder="Type a secure message...">
-            <button class="send-btn" id="btn-send"><i class="fa-solid fa-paper-plane"></i></button>
-        </div>
-    </div>
+<!-- Modal -->
+<div class="modal" id="modal">
+  <div class="modal-box">
+    <h3>Connect Securely</h3>
+    <input type="text" id="partnerInput" placeholder="Enter Friend's ID (@nx_...)">
+    <button class="btn-action" id="btnConnect">Connect</button>
+    <button class="btn-cancel" id="btnCancel">Cancel</button>
+  </div>
+</div>
 
-    <!-- MODAL: Add Contact -->
-    <div id="modal" class="modal">
-        <div class="modal-box">
-            <h3>Connect Securely</h3>
-            <input type="text" id="partner-id-input" placeholder="Enter Friend's ID (@nx_...)">
-            <button class="action-btn" id="btn-connect">Connect</button>
-            <button class="cancel-btn" id="btn-cancel">Cancel</button>
-        </div>
-    </div>
+<div class="toast" id="toast"></div>
 
-    <div id="toast" class="toast">Action Successful</div>
+<script>
+// --- CORE VARIABLES ---
+const SECRET_KEY = "nexus_z_super_secret_key_2024";
+let peer = null;
+let conn = null;
+let myPeerId = null;
 
-    <script>
-        // --- JAVASCRIPT LOGIC ---
-        const screens = {
-            onboarding: document.getElementById('screen-onboarding'),
-            dashboard: document.getElementById('screen-dashboard'),
-            chat: document.getElementById('screen-chat')
-        };
+// --- UI FUNCTIONS ---
+function show(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(name).classList.add('active');
+}
 
-        // Check saved ID
-        window.onload = () => {
-            const savedId = localStorage.getItem('nexus_id');
-            if(savedId) showScreen('dashboard', savedId);
-        };
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
 
-        // Generate ID
-        document.getElementById('btn-start').addEventListener('click', () => {
-            const random = Math.floor(Math.random() * 90000000) + 10000000;
-            const newId = `@nx_${random}`;
-            localStorage.setItem('nexus_id', newId);
-            showScreen('dashboard', newId);
-        });
+function updateStatus(status, isConnected) {
+  const el = document.getElementById('connStatus');
+  el.innerHTML = `<i class="fa-solid fa-circle"></i> ${status}`;
+  if(isConnected) el.classList.add('connected');
+  else el.classList.remove('connected');
+}
 
-        // Copy ID
-        document.getElementById('btn-copy').addEventListener('click', () => {
-            const id = document.getElementById('my-id').innerText;
-            navigator.clipboard.writeText(id);
-            showToast("ID Copied!");
-        });
+// --- APP LOGIC ---
+window.onload = function() {
+  const saved = localStorage.getItem('nexus_id');
+  const savedPeer = localStorage.getItem('nexus_peer_id');
+  if (saved && savedPeer) {
+    document.getElementById('myIdText').textContent = saved;
+    myPeerId = savedPeer;
+    initPeer(myPeerId);
+    show('dashboard');
+  }
+};
 
-        // Open/Close Modal
-        document.getElementById('btn-add').addEventListener('click', () => document.getElementById('modal').classList.add('active'));
-        document.getElementById('btn-cancel').addEventListener('click', () => document.getElementById('modal').classList.remove('active'));
+// Generate ID & Start P2P Node
+document.getElementById('btnStart').addEventListener('click', function() {
+  document.getElementById('btnStart').style.display = 'none';
+  document.getElementById('loadingText').style.display = 'block';
+  
+  const num = Math.floor(Math.random() * 90000000) + 10000000;
+  const displayId = '@nx_' + num;
+  const peerId = 'nxz' + num; // PeerJS compatible ID
+  
+  localStorage.setItem('nexus_id', displayId);
+  localStorage.setItem('nexus_peer_id', peerId);
+  
+  document.getElementById('myIdText').textContent = displayId;
+  myPeerId = peerId;
+  
+  initPeer(peerId);
+});
 
-        // Connect
-        document.getElementById('btn-connect').addEventListener('click', () => {
-            const partnerId = document.getElementById('partner-id-input').value.trim();
-            if(partnerId) {
-                document.getElementById('partner-name').innerText = partnerId;
-                document.getElementById('modal').classList.remove('active');
-                document.getElementById('partner-id-input').value = '';
-                showScreen('chat');
-            } else {
-                showToast("Please enter an ID");
-            }
-        });
+// Initialize PeerJS
+function initPeer(id) {
+  peer = new Peer(id);
+  
+  peer.on('open', function(id) {
+    console.log('My P2P ID is: ' + id);
+    if(document.getElementById('loadingText').style.display === 'block') {
+        show('dashboard');
+    }
+  });
 
-        // Back to Dashboard
-        document.getElementById('btn-back').addEventListener('click', () => showScreen('dashboard'));
+  // Jab koi humse connect kare
+  peer.on('connection', function(c) {
+    conn = c;
+    setupConnection();
+    toast("Incoming Secure Connection!");
+  });
 
-        // Send Message
-        document.getElementById('btn-send').addEventListener('click', sendMessage);
-        document.getElementById('msg-input').addEventListener('keypress', (e) => {
-            if(e.key === 'Enter') sendMessage();
-        });
+  peer.on('error', function(err) {
+    console.error(err);
+    toast("Connection Error. Try again.");
+    document.getElementById('btnStart').style.display = 'block';
+    document.getElementById('loadingText').style.display = 'none';
+  });
+}
 
-        function sendMessage() {
-            const input = document.getElementById('msg-input');
-            const text = input.value.trim();
-            if(text) {
-                addMessage(text, 'sent');
-                input.value = '';
-                
-                // Auto reply for testing
-                setTimeout(() => {
-                    addMessage("Message received securely! (Auto-reply)", 'received');
-                }, 1000);
-            }
-        }
+// Copy ID
+document.getElementById('btnCopy').addEventListener('click', function() {
+  const id = document.getElementById('myIdText').textContent;
+  navigator.clipboard.writeText(id).then(() => toast('ID Copied! Share it!'));
+});
 
-        // Helpers
-        function showScreen(name, id = null) {
-            Object.values(screens).forEach(s => s.classList.remove('active'));
-            screens[name].classList.add('active');
-            if(id) document.getElementById('my-id').innerText = id;
-        }
+// Open modal
+document.getElementById('btnAdd').addEventListener('click', function() {
+  document.getElementById('modal').classList.add('active');
+});
 
-        function addMessage(text, type) {
-            const box = document.getElementById('chat-box');
-            const div = document.createElement('div');
-            div.className = `msg ${type}`;
-            div.innerText = text;
-            box.appendChild(div);
-            box.scrollTop = box.scrollHeight;
-        }
+// Close modal
+document.getElementById('btnCancel').addEventListener('click', function() {
+  document.getElementById('modal').classList.remove('active');
+});
 
-        function showToast(msg) {
-            const toast = document.getElementById('toast');
-            toast.innerText = msg;
-            toast.classList.add('show');
-            setTimeout(() => toast.classList.remove('show'), 2000);
-        }
-    </script>
+// Connect to Friend
+document.getElementById('btnConnect').addEventListener('click', function() {
+  const pid = document.getElementById('partnerInput').value.trim();
+  if (pid && peer) {
+    const targetPeerId = pid.replace('@nx_', 'nxz');
+    document.getElementById('partnerName').textContent = pid;
+    
+    conn = peer.connect(targetPeerId, { reliable: true });
+    setupConnection();
+    
+    document.getElementById('modal').classList.remove('active');
+    document.getElementById('partnerInput').value = '';
+    document.getElementById('msgBox').innerHTML = '';
+    show('chat');
+  } else {
+    toast('Please enter a valid ID');
+  }
+});
+
+// Setup Connection Events
+function setupConnection() {
+  updateStatus('Connecting...', false);
+  
+  conn.on('open', function() {
+    updateStatus('P2P Connected (E2EE)', true);
+    toast("Secure Tunnel Established!");
+  });
+
+  conn.on('data', function(data) {
+    // Data receive hua -> Decrypt karo
+    try {
+      const bytes = CryptoJS.AES.decrypt(data, SECRET_KEY);
+      const originalText = bytes.toString(CryptoJS.enc.Utf8);
+      
+      const box = document.getElementById('msgBox');
+      const reply = document.createElement('div');
+      reply.className = 'msg received';
+      reply.textContent = originalText;
+      box.appendChild(reply);
+      box.scrollTop = box.scrollHeight;
+    } catch(e) {
+      console.error("Decryption failed");
+    }
+  });
+
+  conn.on('close', function() {
+    updateStatus('Disconnected', false);
+    toast("Peer Disconnected");
+  });
+}
+
+// Back
+document.getElementById('btnBack').addEventListener('click', function() {
+  show('dashboard');
+});
+
+// Send Encrypted Message
+function sendMsg() {
+  const input = document.getElementById('msgInput');
+  const text = input.value.trim();
+  if (!text) return;
+  
+  if (!conn || !conn.open) {
+    toast("Not connected yet!");
+    return;
+  }
+
+  // 1. Encrypt
+  const encryptedText = CryptoJS.AES.encrypt(text, SECRET_KEY).toString();
+  
+  // 2. Send via P2P
+  conn.send(encryptedText);
+
+  // 3. Show locally
+  const box = document.getElementById('msgBox');
+  const sent = document.createElement('div');
+  sent.className = 'msg sent';
+  sent.textContent = text; 
+  box.appendChild(sent);
+  box.scrollTop = box.scrollHeight;
+  input.value = '';
+}
+
+document.getElementById('btnSend').addEventListener('click', sendMsg);
+document.getElementById('msgInput').addEventListener('keypress', function(e) {
+  if (e.key === 'Enter') sendMsg();
+});
+</script>
+
 </body>
 </html>
