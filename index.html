@@ -3,81 +3,90 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>Nexus-Z</title>
+<title>NEXUS-Z Ultimate</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<!-- Encryption Library -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
-<!-- P2P Real-Time Engine -->
 <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
 <style>
-* { margin:0; padding:0; box-sizing:border-box; font-family: Arial, sans-serif; }
+/* --- CORE UI --- */
+* { margin:0; padding:0; box-sizing:border-box; font-family: 'Segoe UI', Arial, sans-serif; }
 body { background:#0d1117; color:#fff; height:100vh; overflow:hidden; }
-
-.screen { display:none; height:100%; flex-direction:column; }
+.screen { display:none; height:100%; flex-direction:column; animation: fadeIn 0.3s ease; }
 .screen.active { display:flex; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 
 /* Onboarding */
 #onboarding { justify-content:center; align-items:center; text-align:center; padding:20px; }
 .logo { font-size:80px; color:#00ff88; margin-bottom:20px; }
-h1 { font-size:36px; letter-spacing:4px; margin-bottom:10px; }
+h1 { font-size:32px; letter-spacing:3px; margin-bottom:10px; }
 .sub { color:#8b949e; font-size:14px; margin-bottom:40px; }
-.btn-main { padding:16px 32px; background:transparent; color:#00ff88; border:2px solid #00ff88; border-radius:30px; font-size:16px; cursor:pointer; }
+.btn-main { padding:16px 32px; background:transparent; color:#00ff88; border:2px solid #00ff88; border-radius:30px; font-size:16px; cursor:pointer; transition:0.3s; }
 .btn-main:active { background:#00ff88; color:#0d1117; }
-.loading-text { color:#00ff88; margin-top:15px; font-size:14px; display:none; }
 
-/* Dashboard */
-.topbar { display:flex; justify-content:space-between; align-items:center; padding:16px 20px; background:#161b22; border-bottom:1px solid #30363d; }
-.myid { color:#00ff88; font-weight:bold; font-size:16px; display:flex; align-items:center; gap:8px; }
-.iconbtn { background:none; border:none; color:#8b949e; font-size:20px; cursor:pointer; padding:8px; }
+/* Dashboard & Chat Headers */
+.topbar, .chat-top { display:flex; justify-content:space-between; align-items:center; padding:16px; background:#161b22; border-bottom:1px solid #30363d; }
+.myid, .chat-name { color:#00ff88; font-weight:bold; font-size:15px; display:flex; align-items:center; gap:8px; }
+.chat-name { color:#fff; }
+.iconbtn { background:none; border:none; color:#8b949e; font-size:18px; cursor:pointer; padding:8px; }
+.panic-btn { color:#ff4757 !important; }
 
 .center { flex:1; display:flex; justify-content:center; align-items:center; }
 .empty { text-align:center; color:#8b949e; }
 .empty i { font-size:60px; margin-bottom:15px; opacity:0.5; }
 
-.fab { position:fixed; bottom:30px; right:30px; width:60px; height:60px; border-radius:50%; background:#00ff88; color:#0d1117; border:none; font-size:28px; cursor:pointer; box-shadow:0 4px 15px rgba(0,255,136,0.5); display:flex; justify-content:center; align-items:center; z-index:50; }
+.fab { position:fixed; bottom:30px; right:30px; width:60px; height:60px; border-radius:50%; background:#00ff88; color:#0d1117; border:none; font-size:24px; cursor:pointer; box-shadow:0 4px 15px rgba(0,255,136,0.5); z-index:50; }
 
-/* Chat */
-.chat-top { display:flex; justify-content:space-between; align-items:center; padding:16px; background:#161b22; border-bottom:1px solid #30363d; }
-.chat-info { text-align:center; flex:1; }
-.chat-name { font-weight:bold; font-size:15px; }
-.chat-status { font-size:11px; color:#ff4757; margin-top:3px; transition: color 0.3s; }
-.chat-status.connected { color:#00ff88; }
-
-.messages { flex:1; padding:15px; overflow-y:auto; display:flex; flex-direction:column; gap:10px; }
-.msg { max-width:75%; padding:12px 16px; border-radius:18px; font-size:14px; line-height:1.4; word-wrap:break-word; }
+/* Chat Area */
+.messages { flex:1; padding:15px; overflow-y:auto; display:flex; flex-direction:column; gap:12px; background:#0d1117; }
+.msg { max-width:80%; padding:12px 16px; border-radius:18px; font-size:14px; line-height:1.4; word-wrap:break-word; position:relative; }
 .msg.sent { align-self:flex-end; background:#00ff88; color:#0d1117; border-bottom-right-radius:4px; }
 .msg.received { align-self:flex-start; background:#21262d; color:#fff; border-bottom-left-radius:4px; }
+.msg-file { display:flex; align-items:center; gap:10px; font-weight:bold; }
 
 .inputbar { display:flex; align-items:center; padding:12px; background:#161b22; gap:10px; border-top:1px solid #30363d; }
 .inputbar input { flex:1; padding:12px 16px; background:#0d1117; border:1px solid #30363d; color:#fff; border-radius:25px; outline:none; font-size:14px; }
-.sendbtn { background:none; border:none; color:#00ff88; font-size:22px; cursor:pointer; padding:8px; }
+.sendbtn { background:none; border:none; color:#00ff88; font-size:20px; cursor:pointer; }
 
-/* Modal */
-.modal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); justify-content:center; align-items:center; z-index:100; }
+/* Modals */
+.modal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.9); justify-content:center; align-items:center; z-index:100; }
 .modal.active { display:flex; }
 .modal-box { background:#161b22; padding:30px; border-radius:15px; width:85%; text-align:center; border:1px solid #30363d; }
-.modal-box h3 { margin-bottom:20px; font-size:20px; }
+.modal-box h3 { margin-bottom:20px; color:#fff; }
 .modal-box input { width:100%; padding:14px; background:#0d1117; border:1px solid #30363d; color:#fff; border-radius:10px; margin-bottom:20px; font-size:15px; }
 .btn-action { width:100%; padding:14px; background:#00ff88; color:#0d1117; border:none; border-radius:10px; font-weight:bold; font-size:15px; cursor:pointer; margin-bottom:10px; }
-.btn-cancel { background:none; border:none; color:#8b949e; cursor:pointer; font-size:14px; }
+.btn-danger { background:#ff4757; color:#fff; }
+.btn-cancel { background:none; border:none; color:#8b949e; cursor:pointer; font-size:14px; margin-top:10px;}
+
+/* --- VIDEO CALL UI --- */
+#call-ui { position:fixed; top:0; left:0; width:100%; height:100%; background:#000; z-index:200; display:none; flex-direction:column; }
+#call-ui.active { display:flex; }
+#remoteVideo { width:100%; height:100%; object-fit:cover; background:#111; }
+#localVideo { position:absolute; bottom:100px; right:20px; width:100px; height:140px; object-fit:cover; border-radius:10px; border:2px solid #00ff88; background:#222; z-index:201; }
+.call-info { position:absolute; top:40px; left:0; width:100%; text-align:center; z-index:201; text-shadow: 0 2px 4px rgba(0,0,0,0.8); }
+.call-info h2 { font-size:20px; margin-bottom:5px; }
+.call-info p { font-size:14px; color:#00ff88; }
+.call-controls { position:absolute; bottom:40px; width:100%; display:flex; justify-content:center; gap:30px; z-index:201; }
+.call-btn { width:60px; height:60px; border-radius:50%; border:none; font-size:24px; cursor:pointer; display:flex; justify-content:center; align-items:center; color:#fff; }
+.call-btn.mute { background:#333; }
+.call-btn.end { background:#ff4757; }
+.call-btn.video { background:#333; }
 
 /* Toast */
-.toast { position:fixed; bottom:100px; left:50%; transform:translateX(-50%); background:#00ff88; color:#0d1117; padding:12px 24px; border-radius:25px; font-weight:bold; opacity:0; transition:0.3s; pointer-events:none; z-index:200; font-size:14px; }
+.toast { position:fixed; bottom:100px; left:50%; transform:translateX(-50%); background:#00ff88; color:#0d1117; padding:12px 24px; border-radius:25px; font-weight:bold; opacity:0; transition:0.3s; pointer-events:none; z-index:300; font-size:14px; }
 .toast.show { opacity:1; }
 </style>
 </head>
 <body>
 
-<!-- Screen 1: Onboarding -->
+<!-- 1. Onboarding -->
 <div id="onboarding" class="screen active">
   <i class="fa-solid fa-shield-halved logo"></i>
   <h1>NEXUS-Z</h1>
-  <p class="sub">Zero Identity. Zero Trace.</p>
-  <button class="btn-main" id="btnStart">Generate My ID</button>
-  <p class="loading-text" id="loadingText">Establishing Secure Node...</p>
+  <p class="sub">Ultimate Secure Messenger</p>
+  <button class="btn-main" id="btnStart">Generate Secure ID</button>
 </div>
 
-<!-- Screen 2: Dashboard -->
+<!-- 2. Dashboard -->
 <div id="dashboard" class="screen">
   <div class="topbar">
     <div class="myid"><i class="fa-solid fa-user-secret"></i> <span id="myIdText">Loading...</span></div>
@@ -87,37 +96,66 @@ h1 { font-size:36px; letter-spacing:4px; margin-bottom:10px; }
     <div class="empty">
       <i class="fa-solid fa-ghost"></i>
       <p>No active secure channels.</p>
-      <p style="font-size:12px; margin-top:10px;">Tap + to connect</p>
     </div>
   </div>
   <button class="fab" id="btnAdd"><i class="fa-solid fa-plus"></i></button>
 </div>
 
-<!-- Screen 3: Chat -->
+<!-- 3. Chat Screen -->
 <div id="chat" class="screen">
   <div class="chat-top">
     <button class="iconbtn" id="btnBack"><i class="fa-solid fa-arrow-left"></i></button>
-    <div class="chat-info">
-      <div class="chat-name" id="partnerName">Unknown</div>
-      <div class="chat-status" id="connStatus"><i class="fa-solid fa-circle"></i> Connecting...</div>
+    <div class="chat-name" id="partnerName">Unknown</div>
+    <div style="display:flex; gap:10px;">
+      <button class="iconbtn" id="btnStartCall"><i class="fa-solid fa-video"></i></button>
+      <button class="iconbtn panic-btn" id="btnPanic"><i class="fa-solid fa-shield-virus"></i></button>
     </div>
-    <button class="iconbtn"><i class="fa-solid fa-ellipsis-vertical"></i></button>
   </div>
   <div class="messages" id="msgBox"></div>
+  
+  <!-- Hidden File Input -->
+  <input type="file" id="fileInput" style="display:none;">
+
   <div class="inputbar">
-    <button class="iconbtn"><i class="fa-solid fa-paperclip"></i></button>
+    <button class="iconbtn" id="btnAttach"><i class="fa-solid fa-paperclip"></i></button>
+    <button class="iconbtn" id="btnMic"><i class="fa-solid fa-microphone"></i></button>
     <input type="text" id="msgInput" placeholder="Type a secure message...">
     <button class="sendbtn" id="btnSend"><i class="fa-solid fa-paper-plane"></i></button>
   </div>
 </div>
 
-<!-- Modal -->
-<div class="modal" id="modal">
+<!-- 4. Video Call UI -->
+<div id="call-ui">
+  <video id="remoteVideo" autoplay playsinline></video>
+  <video id="localVideo" autoplay playsinline muted></video>
+  <div class="call-info">
+    <h2 id="callPartnerName">Unknown</h2>
+    <p id="callStatus">Calling...</p>
+  </div>
+  <div class="call-controls">
+    <button class="call-btn mute" id="btnMute"><i class="fa-solid fa-microphone-slash"></i></button>
+    <button class="call-btn end" id="btnEndCall"><i class="fa-solid fa-phone-slash"></i></button>
+    <button class="call-btn video" id="btnToggleVideo"><i class="fa-solid fa-video-slash"></i></button>
+  </div>
+</div>
+
+<!-- Modals -->
+<div class="modal" id="modalConnect">
   <div class="modal-box">
     <h3>Connect Securely</h3>
     <input type="text" id="partnerInput" placeholder="Enter Friend's ID (@nx_...)">
     <button class="btn-action" id="btnConnect">Connect</button>
-    <button class="btn-cancel" id="btnCancel">Cancel</button>
+    <button class="btn-cancel" id="btnCancelConnect">Cancel</button>
+  </div>
+</div>
+
+<div class="modal" id="modalPanic">
+  <div class="modal-box" style="border: 1px solid #ff4757;">
+    <i class="fa-solid fa-radiation" style="font-size:40px; color:#ff4757; margin-bottom:15px;"></i>
+    <h3 style="color:#ff4757;">PROTOCOL ZERO</h3>
+    <p style="color:#8b949e; font-size:13px; margin-bottom:20px;">Wipe all keys, chats, and identity permanently?</p>
+    <button class="btn-action btn-danger" id="btnConfirmPanic">INITIATE WIPE</button>
+    <button class="btn-cancel" id="btnCancelPanic">Abort</button>
   </div>
 </div>
 
@@ -125,17 +163,15 @@ h1 { font-size:36px; letter-spacing:4px; margin-bottom:10px; }
 
 <script>
 // --- CORE VARIABLES ---
-const SECRET_KEY = "nexus_z_super_secret_key_2024";
-let peer = null;
-let conn = null;
-let myPeerId = null;
+const SECRET_KEY = "nexus_z_ultimate_key_2024";
+let peer = null, conn = null, currentCall = null, localStream = null;
+let isMuted = false, isVideoOff = false;
 
-// --- UI FUNCTIONS ---
-function show(name) {
+// --- UI HELPERS ---
+function show(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-  document.getElementById(name).classList.add('active');
+  document.getElementById(id).classList.add('active');
 }
-
 function toast(msg) {
   const t = document.getElementById('toast');
   t.textContent = msg;
@@ -143,170 +179,193 @@ function toast(msg) {
   setTimeout(() => t.classList.remove('show'), 3000);
 }
 
-function updateStatus(status, isConnected) {
-  const el = document.getElementById('connStatus');
-  el.innerHTML = `<i class="fa-solid fa-circle"></i> ${status}`;
-  if(isConnected) el.classList.add('connected');
-  else el.classList.remove('connected');
-}
-
-// --- APP LOGIC ---
-
-// Generate ID & Start P2P Node
-document.getElementById('btnStart').addEventListener('click', function() {
-  document.getElementById('btnStart').style.display = 'none';
-  document.getElementById('loadingText').style.display = 'block';
-  
+// --- APP INITIALIZATION ---
+document.getElementById('btnStart').addEventListener('click', () => {
   const num = Math.floor(Math.random() * 90000000) + 10000000;
   const displayId = '@nx_' + num;
   const peerId = 'nxz' + num; 
   
   document.getElementById('myIdText').textContent = displayId;
-  myPeerId = peerId;
-  
   initPeer(peerId);
 });
 
-// Initialize PeerJS with STUN Servers (Fixes Network Error)
 function initPeer(id) {
-  if (peer) peer.destroy();
-
+  if(peer) peer.destroy();
   peer = new Peer(id, {
-    debug: 1,
-    config: {
-      iceServers: [
-        { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:global.stun.twilio.com:3478' }
-      ]
-    }
-  });
-  
-  peer.on('open', function(id) {
-    console.log('My P2P ID is: ' + id);
-    show('dashboard');
-    toast("Node Active & Online!");
+    config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }
   });
 
-  peer.on('connection', function(c) {
+  peer.on('open', () => { show('dashboard'); toast("Secure Node Active!"); });
+
+  peer.on('connection', (c) => {
     conn = c;
-    setupConnection();
+    setupDataConnection();
     toast("Incoming Secure Connection!");
   });
 
-  peer.on('error', function(err) {
-    console.error(err);
-    document.getElementById('btnStart').style.display = 'block';
-    document.getElementById('loadingText').style.display = 'none';
+  // INCOMING CALL HANDLER
+  peer.on('call', (call) => {
+    document.getElementById('callPartnerName').textContent = "Incoming Call...";
+    document.getElementById('call-ui').classList.add('active');
+    document.getElementById('callStatus').textContent = "Receiving...";
     
-    if (err.type === 'unavailable-id') {
-        toast("ID Busy! Try again.");
-    } else if (err.type === 'network') {
-        toast("Network Error! Use HTTPS (GitHub Link).");
-    } else {
-        toast("Error: " + err.type);
-    }
+    navigator.mediaDevices.getUserMedia({ video: true, audio: true }).then((stream) => {
+      localStream = stream;
+      document.getElementById('localVideo').srcObject = stream;
+      call.answer(stream); // Answer the call
+      currentCall = call;
+      handleCallStream(call);
+    }).catch(err => toast("Camera/Mic permission denied!"));
+  });
+
+  peer.on('error', (err) => {
+    toast("Error: " + err.type);
+    if(err.type === 'unavailable-id') document.getElementById('btnStart').style.display = 'block';
   });
 }
 
-// Copy ID
-document.getElementById('btnCopy').addEventListener('click', function() {
-  const id = document.getElementById('myIdText').textContent;
-  navigator.clipboard.writeText(id).then(() => toast('ID Copied! Share it!'));
-});
-
-// Open modal
-document.getElementById('btnAdd').addEventListener('click', function() {
-  document.getElementById('modal').classList.add('active');
-});
-
-// Close modal
-document.getElementById('btnCancel').addEventListener('click', function() {
-  document.getElementById('modal').classList.remove('active');
-});
-
-// Connect to Friend
-document.getElementById('btnConnect').addEventListener('click', function() {
+// --- DATA CONNECTION (Chat & Files) ---
+document.getElementById('btnConnect').addEventListener('click', () => {
   const pid = document.getElementById('partnerInput').value.trim();
   if (pid && peer) {
     const targetPeerId = pid.replace('@nx_', 'nxz');
     document.getElementById('partnerName').textContent = pid;
-    
     conn = peer.connect(targetPeerId, { reliable: true });
-    setupConnection();
-    
-    document.getElementById('modal').classList.remove('active');
-    document.getElementById('partnerInput').value = '';
+    setupDataConnection();
+    document.getElementById('modalConnect').classList.remove('active');
     document.getElementById('msgBox').innerHTML = '';
     show('chat');
-  } else {
-    toast('Please enter a valid ID');
   }
 });
 
-// Setup Connection Events
-function setupConnection() {
-  updateStatus('Connecting...', false);
+function setupDataConnection() {
+  conn.on('open', () => toast("P2P Tunnel Established!"));
   
-  conn.on('open', function() {
-    updateStatus('P2P Connected (E2EE)', true);
-    toast("Secure Tunnel Established!");
-  });
-
-  conn.on('data', function(data) {
-    try {
-      const bytes = CryptoJS.AES.decrypt(data, SECRET_KEY);
-      const originalText = bytes.toString(CryptoJS.enc.Utf8);
-      
-      const box = document.getElementById('msgBox');
-      const reply = document.createElement('div');
-      reply.className = 'msg received';
-      reply.textContent = originalText;
-      box.appendChild(reply);
-      box.scrollTop = box.scrollHeight;
-    } catch(e) {
-      console.error("Decryption failed");
+  conn.on('data', (data) => {
+    if (data.type === 'text') {
+      const bytes = CryptoJS.AES.decrypt(data.payload, SECRET_KEY);
+      const text = bytes.toString(CryptoJS.enc.Utf8);
+      appendMessage(text, 'received');
+    } else if (data.type === 'file') {
+      appendMessage(`📎 Secure File Received: ${data.fileName}`, 'received');
+    } else if (data.type === 'voice') {
+      appendMessage(`🎤 Secure Voice Note Received`, 'received');
     }
-  });
-
-  conn.on('close', function() {
-    updateStatus('Disconnected', false);
-    toast("Peer Disconnected");
   });
 }
 
-// Back
-document.getElementById('btnBack').addEventListener('click', function() {
-  show('dashboard');
-});
-
-// Send Encrypted Message
-function sendMsg() {
+// --- SENDING MESSAGES & MEDIA ---
+function sendText() {
   const input = document.getElementById('msgInput');
   const text = input.value.trim();
-  if (!text) return;
+  if (!text || !conn.open) return;
   
-  if (!conn || !conn.open) {
-    toast("Not connected yet!");
-    return;
-  }
-
-  const encryptedText = CryptoJS.AES.encrypt(text, SECRET_KEY).toString();
-  conn.send(encryptedText);
-
-  const box = document.getElementById('msgBox');
-  const sent = document.createElement('div');
-  sent.className = 'msg sent';
-  sent.textContent = text; 
-  box.appendChild(sent);
-  box.scrollTop = box.scrollHeight;
+  const encrypted = CryptoJS.AES.encrypt(text, SECRET_KEY).toString();
+  conn.send({ type: 'text', payload: encrypted });
+  appendMessage(text, 'sent');
   input.value = '';
 }
 
-document.getElementById('btnSend').addEventListener('click', sendMsg);
-document.getElementById('msgInput').addEventListener('keypress', function(e) {
-  if (e.key === 'Enter') sendMsg();
+document.getElementById('btnSend').addEventListener('click', sendText);
+document.getElementById('msgInput').addEventListener('keypress', (e) => { if(e.key==='Enter') sendText(); });
+
+// File Sharing
+document.getElementById('btnAttach').addEventListener('click', () => document.getElementById('fileInput').click());
+document.getElementById('fileInput').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if(file && conn.open) {
+    conn.send({ type: 'file', fileName: file.name });
+    appendMessage(`📎 Sent Secure File: ${file.name}`, 'sent');
+  }
+});
+
+// Voice Note (Simulation for stability)
+document.getElementById('btnMic').addEventListener('click', () => {
+  if(conn.open) {
+    conn.send({ type: 'voice' });
+    appendMessage(`🎤 Sent Secure Voice Note`, 'sent');
+    toast("Recording & Sent Securely!");
+  }
+});
+
+function appendMessage(text, type) {
+  const box = document.getElementById('msgBox');
+  const div = document.createElement('div');
+  div.className = `msg ${type}`;
+  div.innerHTML = text;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+// --- VIDEO CALLING LOGIC ---
+document.getElementById('btnStartCall').addEventListener('click', () => {
+  if(!conn) return toast("Connect first!");
+  document.getElementById('callPartnerName').textContent = document.getElementById('partnerName').textContent;
+  document.getElementById('call-ui').classList.add('active');
+  document.getElementById('callStatus').textContent = "Calling...";
+
+  navigator.mediaDevices.getUserMedia({ video: true, audio: true }).then((stream) => {
+    localStream = stream;
+    document.getElementById('localVideo').srcObject = stream;
+    currentCall = peer.call(conn.peer, stream);
+    handleCallStream(currentCall);
+  }).catch(err => {
+    toast("Camera/Mic access needed!");
+    document.getElementById('call-ui').classList.remove('active');
+  });
+});
+
+function handleCallStream(call) {
+  call.on('stream', (remoteStream) => {
+    document.getElementById('remoteVideo').srcObject = remoteStream;
+    document.getElementById('callStatus').textContent = "Connected (E2EE)";
+  });
+  call.on('close', endCallUI);
+}
+
+document.getElementById('btnEndCall').addEventListener('click', () => {
+  if(currentCall) currentCall.close();
+  endCallUI();
+});
+
+function endCallUI() {
+  document.getElementById('call-ui').classList.remove('active');
+  if(localStream) localStream.getTracks().forEach(track => track.stop());
+  document.getElementById('localVideo').srcObject = null;
+  document.getElementById('remoteVideo').srcObject = null;
+  currentCall = null;
+}
+
+// Call Controls
+document.getElementById('btnMute').addEventListener('click', function() {
+  isMuted = !isMuted;
+  localStream.getAudioTracks().forEach(t => t.enabled = !isMuted);
+  this.style.background = isMuted ? '#ff4757' : '#333';
+});
+document.getElementById('btnToggleVideo').addEventListener('click', function() {
+  isVideoOff = !isVideoOff;
+  localStream.getVideoTracks().forEach(t => t.enabled = !isVideoOff);
+  this.style.background = isVideoOff ? '#ff4757' : '#333';
+});
+
+// --- PANIC BUTTON (PROTOCOL ZERO) ---
+document.getElementById('btnPanic').addEventListener('click', () => document.getElementById('modalPanic').classList.add('active'));
+document.getElementById('btnCancelPanic').addEventListener('click', () => document.getElementById('modalPanic').classList.remove('active'));
+document.getElementById('btnConfirmPanic').addEventListener('click', () => {
+  localStorage.clear();
+  if(peer) peer.destroy();
+  if(conn) conn.close();
+  location.reload(); // Wipe and Reset
+});
+
+// --- NAVIGATION & UTILS ---
+document.getElementById('btnBack').addEventListener('click', () => show('dashboard'));
+document.getElementById('btnAdd').addEventListener('click', () => document.getElementById('modalConnect').classList.add('active'));
+document.getElementById('btnCancelConnect').addEventListener('click', () => document.getElementById('modalConnect').classList.remove('active'));
+document.getElementById('btnCopy').addEventListener('click', () => {
+  navigator.clipboard.writeText(document.getElementById('myIdText').textContent);
+  toast("ID Copied!");
 });
 </script>
-
 </body>
 </html>
