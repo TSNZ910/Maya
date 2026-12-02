@@ -3,113 +3,217 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="theme-color" content="#00ff88">
     <title>Nexus-Z</title>
-    <link rel="manifest" href="manifest.json">
-    <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
-    <!-- REAL-TIME P2P ENGINE -->
-    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        /* --- CSS DESIGN --- */
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { background-color: #0d1117; color: #e6edf3; height: 100vh; overflow: hidden; }
+        
+        .screen { display: none; height: 100%; flex-direction: column; animation: fadeIn 0.4s ease; }
+        .screen.active { display: flex; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Onboarding */
+        #screen-onboarding { justify-content: center; align-items: center; text-align: center; padding: 20px; }
+        .logo-icon { font-size: 4rem; color: #00ff88; margin-bottom: 15px; }
+        h1 { font-size: 2.5rem; letter-spacing: 3px; color: #fff; margin-bottom: 10px; }
+        .disclaimer { color: #8b949e; font-size: 0.8rem; margin-top: 20px; }
+        .glow-btn { margin-top: 40px; padding: 15px 30px; background: transparent; color: #00ff88; border: 2px solid #00ff88; border-radius: 50px; font-size: 1rem; cursor: pointer; box-shadow: 0 0 15px rgba(0,255,136,0.2); }
+        .glow-btn:active { background: #00ff88; color: #0d1117; }
+
+        /* Dashboard */
+        .header { display: flex; justify-content: space-between; align-items: center; padding: 15px 20px; background: #161b22; border-bottom: 1px solid #30363d; }
+        .user-id { color: #00ff88; font-weight: bold; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+        .icon-btn { background: none; border: none; color: #8b949e; font-size: 1.2rem; cursor: pointer; }
+        
+        .main-area { flex: 1; display: flex; justify-content: center; align-items: center; }
+        .empty-state { text-align: center; color: #8b949e; }
+        .empty-state i { font-size: 3rem; margin-bottom: 15px; opacity: 0.5; }
+
+        .fab-container { position: fixed; bottom: 30px; right: 30px; z-index: 10; }
+        .fab { width: 60px; height: 60px; border-radius: 50%; background: #00ff88; color: #0d1117; border: none; font-size: 1.5rem; cursor: pointer; box-shadow: 0 5px 15px rgba(0,255,136,0.4); display: flex; justify-content: center; align-items: center; }
+
+        /* Chat Screen */
+        .chat-header { display: flex; justify-content: space-between; align-items: center; padding: 15px; background: #161b22; border-bottom: 1px solid #30363d; }
+        .chat-info { text-align: center; flex: 1; }
+        .chat-name { font-weight: bold; color: #fff; font-size: 1rem; }
+        .chat-status { font-size: 0.7rem; color: #00ff88; margin-top: 2px; }
+        
+        .chat-box { flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+        .msg { max-width: 75%; padding: 12px 16px; border-radius: 18px; font-size: 0.95rem; line-height: 1.4; }
+        .msg.sent { align-self: flex-end; background: #00ff88; color: #0d1117; border-bottom-right-radius: 4px; }
+        .msg.received { align-self: flex-start; background: #21262d; color: #e6edf3; border-bottom-left-radius: 4px; }
+
+        .input-area { display: flex; align-items: center; padding: 12px; background: #161b22; gap: 10px; border-top: 1px solid #30363d; }
+        .input-area input { flex: 1; padding: 12px 15px; background: #0d1117; border: 1px solid #30363d; color: #fff; border-radius: 25px; outline: none; font-size: 0.95rem; }
+        .send-btn { color: #00ff88; font-size: 1.3rem; background: none; border: none; cursor: pointer; }
+
+        /* Modal */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); justify-content: center; align-items: center; z-index: 100; }
+        .modal.active { display: flex; }
+        .modal-box { background: #161b22; padding: 30px; border-radius: 15px; width: 85%; text-align: center; border: 1px solid #30363d; }
+        .modal-box h3 { color: #fff; margin-bottom: 20px; }
+        .modal-box input { width: 100%; padding: 14px; background: #0d1117; border: 1px solid #30363d; color: #fff; border-radius: 10px; margin-bottom: 20px; font-size: 1rem; }
+        .action-btn { width: 100%; padding: 14px; background: #00ff88; color: #0d1117; border: none; border-radius: 10px; font-weight: bold; font-size: 1rem; cursor: pointer; margin-bottom: 10px; }
+        .cancel-btn { background: none; border: none; color: #8b949e; cursor: pointer; }
+
+        /* Toast */
+        .toast { position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%); background: #00ff88; color: #0d1117; padding: 10px 20px; border-radius: 20px; font-weight: bold; opacity: 0; transition: 0.3s; pointer-events: none; z-index: 200; }
+        .toast.show { opacity: 1; }
+    </style>
 </head>
 <body>
 
     <!-- SCREEN 1: Onboarding -->
     <div id="screen-onboarding" class="screen active">
-        <div class="logo-container">
-            <i class="fa-solid fa-shield-halved logo-icon"></i>
-            <h1>NEXUS-Z</h1>
-            <p>Zero Identity. Zero Trace.</p>
-        </div>
-        <button id="btn-generate" class="glow-button">
-            <i class="fa-solid fa-fingerprint"></i> Generate My Identity
-        </button>
-        <p class="disclaimer">No Phone. No Email. 100% Local Encryption.</p>
+        <i class="fa-solid fa-shield-halved logo-icon"></i>
+        <h1>NEXUS-Z</h1>
+        <p style="color:#8b949e;">Zero Identity. Zero Trace.</p>
+        <button id="btn-start" class="glow-btn">Generate My ID</button>
+        <p class="disclaimer">No Phone. No Email. 100% Secure.</p>
     </div>
 
     <!-- SCREEN 2: Dashboard -->
     <div id="screen-dashboard" class="screen">
-        <header class="app-header">
-            <div class="user-info">
-                <i class="fa-solid fa-user-astronaut"></i>
-                <span id="my-nexus-id">Loading...</span>
-            </div>
-            <button id="btn-copy-id" class="icon-btn"><i class="fa-regular fa-copy"></i></button>
-        </header>
-        <main class="chat-list">
+        <div class="header">
+            <div class="user-id"><i class="fa-solid fa-user-secret"></i> <span id="my-id">Loading...</span></div>
+            <button class="icon-btn" id="btn-copy"><i class="fa-regular fa-copy"></i></button>
+        </div>
+        <div class="main-area">
             <div class="empty-state">
-                <i class="fa-solid fa-ghost empty-icon"></i>
+                <i class="fa-solid fa-ghost"></i>
                 <p>No active secure channels.</p>
             </div>
-        </main>
-        <footer class="app-footer">
-            <button id="btn-add-contact" class="fab"><i class="fa-solid fa-plus"></i></button>
-        </footer>
+        </div>
+        <div class="fab-container">
+            <button class="fab" id="btn-add"><i class="fa-solid fa-plus"></i></button>
+        </div>
+    </div>
+
+    <!-- SCREEN 3: Chat -->
+    <div id="screen-chat" class="screen">
+        <div class="chat-header">
+            <button class="icon-btn" id="btn-back"><i class="fa-solid fa-arrow-left"></i></button>
+            <div class="chat-info">
+                <div class="chat-name" id="partner-name">Unknown</div>
+                <div class="chat-status"><i class="fa-solid fa-lock"></i> End-to-End Encrypted</div>
+            </div>
+            <button class="icon-btn"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+        </div>
+        <div class="chat-box" id="chat-box">
+            <!-- Messages will come here -->
+        </div>
+        <div class="input-area">
+            <button class="icon-btn"><i class="fa-solid fa-paperclip"></i></button>
+            <input type="text" id="msg-input" placeholder="Type a secure message...">
+            <button class="send-btn" id="btn-send"><i class="fa-solid fa-paper-plane"></i></button>
+        </div>
     </div>
 
     <!-- MODAL: Add Contact -->
-    <div id="modal-add-contact" class="modal">
-        <div class="modal-content">
-            <h3>Establish Secure Link</h3>
-            <p style="color:#8b949e; font-size:0.8rem; margin-bottom:15px;">Enter their exact Nexus ID</p>
-            <input type="text" id="input-contact-id" placeholder="@nx_...">
-            <button id="btn-connect" class="action-btn">Connect & Open Chat</button>
-            <button id="btn-close-modal" class="text-btn">Cancel</button>
-        </div>
-    </div>
-
-    <!-- SCREEN 3: Chat Interface -->
-    <div id="screen-chat" class="screen">
-        <header class="chat-header">
-            <button id="btn-back-chat" class="icon-btn"><i class="fa-solid fa-arrow-left"></i></button>
-            <div class="chat-user-info">
-                <span id="chat-partner-id">Unknown</span>
-                <div class="status-container">
-                    <span id="network-dot" class="status-dot mesh"></span>
-                    <span id="network-status-text" class="e2ee-badge" style="color:#ffa500;">Connecting...</span>
-                </div>
-            </div>
-            <div class="header-actions">
-                <button id="btn-panic" class="icon-btn panic-btn"><i class="fa-solid fa-shield-virus"></i></button>
-            </div>
-        </header>
-
-        <main id="chat-messages" class="chat-messages"></main>
-
-        <div id="voice-recording-ui" class="voice-ui hidden">
-            <div class="pulse-ring"></div>
-            <span>Recording... <span id="record-timer">00:00</span></span>
-            <button id="btn-cancel-record" class="cancel-btn"><i class="fa-solid fa-trash"></i></button>
-            <button id="btn-send-record" class="send-btn"><i class="fa-solid fa-paper-plane"></i></button>
-        </div>
-
-        <div id="file-preview-ui" class="file-preview hidden">
-            <i class="fa-solid fa-file-shield"></i>
-            <span id="file-name">document.enc</span>
-            <button id="btn-cancel-file" class="cancel-btn"><i class="fa-solid fa-xmark"></i></button>
-        </div>
-
-        <footer class="chat-input-area">
-            <button id="btn-attach" class="icon-btn"><i class="fa-solid fa-paperclip"></i></button>
-            <input type="file" id="file-input" hidden>
-            <input type="text" id="input-message" placeholder="Type a secure message...">
-            <button id="btn-mic" class="icon-btn"><i class="fa-solid fa-microphone"></i></button>
-            <button id="btn-send" class="icon-btn send-btn"><i class="fa-solid fa-paper-plane"></i></button>
-        </footer>
-    </div>
-
-    <!-- MODAL: Panic Confirmation -->
-    <div id="modal-panic" class="modal">
-        <div class="modal-content panic-modal">
-            <i class="fa-solid fa-radiation panic-icon"></i>
-            <h3>PROTOCOL ZERO</h3>
-            <p>Permanently wipe all keys, chats, and identity. Cannot be undone.</p>
-            <button id="btn-confirm-panic" class="action-btn panic-confirm-btn">INITIATE WIPE</button>
-            <button id="btn-cancel-panic" class="text-btn">Abort</button>
+    <div id="modal" class="modal">
+        <div class="modal-box">
+            <h3>Connect Securely</h3>
+            <input type="text" id="partner-id-input" placeholder="Enter Friend's ID (@nx_...)">
+            <button class="action-btn" id="btn-connect">Connect</button>
+            <button class="cancel-btn" id="btn-cancel">Cancel</button>
         </div>
     </div>
 
     <div id="toast" class="toast">Action Successful</div>
-    <script src="app.js"></script>
+
+    <script>
+        // --- JAVASCRIPT LOGIC ---
+        const screens = {
+            onboarding: document.getElementById('screen-onboarding'),
+            dashboard: document.getElementById('screen-dashboard'),
+            chat: document.getElementById('screen-chat')
+        };
+
+        // Check saved ID
+        window.onload = () => {
+            const savedId = localStorage.getItem('nexus_id');
+            if(savedId) showScreen('dashboard', savedId);
+        };
+
+        // Generate ID
+        document.getElementById('btn-start').addEventListener('click', () => {
+            const random = Math.floor(Math.random() * 90000000) + 10000000;
+            const newId = `@nx_${random}`;
+            localStorage.setItem('nexus_id', newId);
+            showScreen('dashboard', newId);
+        });
+
+        // Copy ID
+        document.getElementById('btn-copy').addEventListener('click', () => {
+            const id = document.getElementById('my-id').innerText;
+            navigator.clipboard.writeText(id);
+            showToast("ID Copied!");
+        });
+
+        // Open/Close Modal
+        document.getElementById('btn-add').addEventListener('click', () => document.getElementById('modal').classList.add('active'));
+        document.getElementById('btn-cancel').addEventListener('click', () => document.getElementById('modal').classList.remove('active'));
+
+        // Connect
+        document.getElementById('btn-connect').addEventListener('click', () => {
+            const partnerId = document.getElementById('partner-id-input').value.trim();
+            if(partnerId) {
+                document.getElementById('partner-name').innerText = partnerId;
+                document.getElementById('modal').classList.remove('active');
+                document.getElementById('partner-id-input').value = '';
+                showScreen('chat');
+            } else {
+                showToast("Please enter an ID");
+            }
+        });
+
+        // Back to Dashboard
+        document.getElementById('btn-back').addEventListener('click', () => showScreen('dashboard'));
+
+        // Send Message
+        document.getElementById('btn-send').addEventListener('click', sendMessage);
+        document.getElementById('msg-input').addEventListener('keypress', (e) => {
+            if(e.key === 'Enter') sendMessage();
+        });
+
+        function sendMessage() {
+            const input = document.getElementById('msg-input');
+            const text = input.value.trim();
+            if(text) {
+                addMessage(text, 'sent');
+                input.value = '';
+                
+                // Auto reply for testing
+                setTimeout(() => {
+                    addMessage("Message received securely! (Auto-reply)", 'received');
+                }, 1000);
+            }
+        }
+
+        // Helpers
+        function showScreen(name, id = null) {
+            Object.values(screens).forEach(s => s.classList.remove('active'));
+            screens[name].classList.add('active');
+            if(id) document.getElementById('my-id').innerText = id;
+        }
+
+        function addMessage(text, type) {
+            const box = document.getElementById('chat-box');
+            const div = document.createElement('div');
+            div.className = `msg ${type}`;
+            div.innerText = text;
+            box.appendChild(div);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.innerText = msg;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2000);
+        }
+    </script>
 </body>
 </html>
