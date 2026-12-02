@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#00ff88">
+    <title>Nexus-Z</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+</head>
+<body>
+
+    <!-- SCREEN 1: Onboarding -->
+    <div id="screen-onboarding" class="screen active">
+        <div class="logo-container">
+            <i class="fa-solid fa-shield-halved logo-icon"></i>
+            <h1>NEXUS-Z</h1>
+            <p>Zero Identity. Zero Trace.</p>
+        </div>
+        <button id="btn-generate" class="glow-button">
+            <i class="fa-solid fa-fingerprint"></i> Generate My Identity
+        </button>
+        <p class="disclaimer">No Phone. No Email. 100% Local Encryption.</p>
+    </div>
+
+    <!-- SCREEN 2: Dashboard -->
+    <div id="screen-dashboard" class="screen">
+        <header class="app-header">
+            <div class="user-info">
+                <i class="fa-solid fa-user-astronaut"></i>
+                <span id="my-nexus-id">Loading...</span>
+            </div>
+            <button id="btn-copy-id" class="icon-btn"><i class="fa-regular fa-copy"></i></button>
+        </header>
+        <main class="chat-list">
+            <div class="empty-state">
+                <i class="fa-solid fa-ghost empty-icon"></i>
+                <p>No active secure channels.</p>
+            </div>
+        </main>
+        <footer class="app-footer">
+            <button id="btn-add-contact" class="fab"><i class="fa-solid fa-plus"></i></button>
+        </footer>
+    </div>
+
+    <!-- MODAL: Add Contact -->
+    <div id="modal-add-contact" class="modal">
+        <div class="modal-content">
+            <h3>Establish Secure Link</h3>
+            <input type="text" id="input-contact-id" placeholder="@nx_...">
+            <button id="btn-connect" class="action-btn">Connect & Open Chat</button>
+            <button id="btn-close-modal" class="text-btn">Cancel</button>
+        </div>
+    </div>
+
+    <!-- SCREEN 3: Chat Interface -->
+    <div id="screen-chat" class="screen">
+        <header class="chat-header">
+            <button id="btn-back-chat" class="icon-btn"><i class="fa-solid fa-arrow-left"></i></button>
+            <div class="chat-user-info">
+                <span id="chat-partner-id">Unknown</span>
+                <div class="status-container">
+                    <span id="network-dot" class="status-dot online"></span>
+                    <span id="network-status-text" class="e2ee-badge">P2P Encrypted</span>
+                </div>
+            </div>
+            <div class="header-actions">
+                <button id="btn-panic" class="icon-btn panic-btn"><i class="fa-solid fa-shield-virus"></i></button>
+                <button id="btn-start-call" class="icon-btn"><i class="fa-solid fa-video"></i></button>
+            </div>
+        </header>
+
+        <main id="chat-messages" class="chat-messages"></main>
+
+        <div id="voice-recording-ui" class="voice-ui hidden">
+            <div class="pulse-ring"></div>
+            <span>Recording... <span id="record-timer">00:00</span></span>
+            <button id="btn-cancel-record" class="cancel-btn"><i class="fa-solid fa-trash"></i></button>
+            <button id="btn-send-record" class="send-btn"><i class="fa-solid fa-paper-plane"></i></button>
+        </div>
+
+        <div id="file-preview-ui" class="file-preview hidden">
+            <i class="fa-solid fa-file-shield"></i>
+            <span id="file-name">document.enc</span>
+            <button id="btn-cancel-file" class="cancel-btn"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+
+        <footer class="chat-input-area">
+            <button id="btn-attach" class="icon-btn"><i class="fa-solid fa-paperclip"></i></button>
+            <input type="file" id="file-input" hidden>
+            <input type="text" id="input-message" placeholder="Type a secure message...">
+            <button id="btn-mic" class="icon-btn"><i class="fa-solid fa-microphone"></i></button>
+            <button id="btn-send" class="icon-btn send-btn"><i class="fa-solid fa-paper-plane"></i></button>
+        </footer>
+    </div>
+
+    <!-- SCREEN 4: Full Screen Call UI -->
+    <div id="screen-call" class="call-ui hidden">
+        <div class="call-background"></div>
+        <div class="call-info">
+            <div class="call-avatar"><i class="fa-solid fa-user-secret"></i></div>
+            <h2 id="call-partner-name">Unknown</h2>
+            <p id="call-status">Establishing Secure Tunnel...</p>
+            <p id="call-timer" class="hidden">00:00</p>
+        </div>
+        <div class="call-controls">
+            <button class="call-btn mute-btn"><i class="fa-solid fa-microphone-slash"></i></button>
+            <button class="call-btn video-btn"><i class="fa-solid fa-video-slash"></i></button>
+            <button id="btn-end-call" class="call-btn end-btn"><i class="fa-solid fa-phone-slash"></i></button>
+        </div>
+    </div>
+
+    <!-- MODAL: Panic Confirmation -->
+    <div id="modal-panic" class="modal">
+        <div class="modal-content panic-modal">
+            <i class="fa-solid fa-radiation panic-icon"></i>
+            <h3>PROTOCOL ZERO</h3>
+            <p>Permanently wipe all keys, chats, and identity. Cannot be undone.</p>
+            <button id="btn-confirm-panic" class="action-btn panic-confirm-btn">INITIATE WIPE</button>
+            <button id="btn-cancel-panic" class="text-btn">Abort</button>
+        </div>
+    </div>
+
+    <!-- PWA Install Prompt -->
+    <div id="install-prompt" class="install-prompt hidden">
+        <span>Install Nexus-Z for offline access</span>
+        <button id="btn-install">Install</button>
+        <button id="btn-dismiss-install"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <div id="toast" class="toast">Action Successful</div>
+    <script src="app.js"></script>
+</body>
+</html>
