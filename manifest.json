@@ -8,25 +8,19 @@
   "theme_color": "#00ff88",
   "orientation": "portrait",
   "id": "nexus-z-ultimate",
+  "categories": ["social", "communication"],
   "icons": [
     {
       "src": "https://cdn-icons-png.flaticon.com/512/2913/2913133.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "https://cdn-icons-png.flaticon.com/512/2913/2913133.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
-    }
-  ],
-  "screenshots": [
-    {
-      "src": "https://cdn-icons-png.flaticon.com/512/2913/2913133.png",
-      "sizes": "540x720",
-      "type": "image/png"
+      "purpose": "any"
     }
   ]
 }
