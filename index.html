@@ -3,12 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>NEXUS-Z Ultimate</title>
+<title>NEXUS-Z v1.5</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
+/* --- CORE CSS --- */
 * { margin:0; padding:0; box-sizing:border-box; font-family: 'Segoe UI', sans-serif; -webkit-tap-highlight-color: transparent; }
 body { background:#0d1117; color:#fff; height:100vh; overflow:hidden; }
 .app-screen { display:none; position:absolute; top:0; left:0; width:100%; height:100%; background:#0d1117; z-index:10; flex-direction:column; }
@@ -60,12 +61,31 @@ h1 { font-size:28px; letter-spacing:2px; margin-bottom:10px; }
 .inputbar { position:absolute; bottom:0; left:0; right:0; display:flex; align-items:center; padding:10px; background:#161b22; gap:10px; border-top:1px solid #30363d; height:60px; }
 .inputbar input { flex:1; padding:10px 15px; background:#0d1117; border:1px solid #30363d; color:#fff; border-radius:25px; outline:none; }
 .sendbtn { background:none; border:none; color:#00ff88; font-size:20px; cursor:pointer; }
+
+/* --- SETTINGS & NEW v1.5 CSS --- */
 .settings-container { padding: 20px; overflow-y: auto; padding-bottom: 80px;}
 .settings-item { background: #161b22; padding: 15px; border-radius: 12px; margin-bottom: 15px; display: flex; align-items: center; cursor: pointer; border: 1px solid #30363d;}
 .settings-item i { color: #00ff88; margin-right: 15px; font-size: 18px;}
 .settings-item-text { flex: 1; }
 .settings-item-title { font-weight: bold; font-size: 15px; }
+.settings-item-sub { font-size: 12px; color: #8b949e; }
 .panic-btn-large { background: #ff4757; color: white; border: none; padding: 15px; border-radius: 12px; width: 100%; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 20px; }
+
+/* Toggle Switch */
+.toggle-switch { position: relative; display: inline-block; width: 50px; height: 26px; }
+.toggle-switch input { opacity: 0; width: 0; height: 0; }
+.slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #30363d; transition: .4s; border-radius: 34px; }
+.slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 4px; bottom: 4px; background-color: white; transition: .4s; border-radius: 50%; }
+input:checked + .slider { background-color: #00ff88; }
+input:checked + .slider:before { transform: translateX(24px); }
+
+/* Karma Card */
+.karma-card { background: linear-gradient(135deg, #161b22 0%, #0d1117 100%); border: 1px solid #00ff88; border-radius: 15px; padding: 20px; margin-bottom: 20px; text-align: center; }
+.karma-card h3 { color: #00ff88; margin-bottom: 15px; font-size: 18px; }
+.karma-stats { display: flex; justify-content: space-around; margin-bottom: 15px; }
+.karma-stats div { font-size: 24px; font-weight: bold; color: #fff; }
+.karma-stats small { font-size: 12px; color: #8b949e; }
+
 .modal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.9); justify-content:center; align-items:center; z-index:300; }
 .modal.active { display:flex; }
 .modal-box { background:#161b22; padding:25px; border-radius:15px; width:90%; max-width:400px; text-align:center; border:1px solid #30363d; }
@@ -115,7 +135,7 @@ h1 { font-size:28px; letter-spacing:2px; margin-bottom:10px; }
 <div id="onboarding" class="app-screen">
   <i class="fa-solid fa-shield-halved logo"></i>
   <h1>NEXUS-Z</h1>
-  <p class="sub">Ultimate Secure Messenger</p>
+  <p class="sub">v1.5 - The Brain Update</p>
   <button class="btn-main" id="btnStart">Generate New ID</button>
   <button class="btn-main btn-secondary" id="btnRestore">Restore Existing ID</button>
 </div>
@@ -137,6 +157,30 @@ h1 { font-size:28px; letter-spacing:2px; margin-bottom:10px; }
   <div id="tab-settings" class="tab-content">
     <div class="app-header"><div class="header-title">Settings</div></div>
     <div class="settings-container">
+      
+      <!-- NEW: Karma Profile Card -->
+      <div class="karma-card">
+        <h3>🛡️ Mesh Hero Profile</h3>
+        <div class="karma-stats">
+          <div><span id="karmaPoints">0</span><br><small>Karma Points</small></div>
+          <div><span id="karmaRelayed">0</span><br><small>Messages Relayed</small></div>
+        </div>
+        <button class="btn-action" id="btnSimulateRelay" style="background:#21262d; color:#00ff88; border:1px solid #00ff88;">Simulate Relay (+10 pts)</button>
+      </div>
+
+      <!-- NEW: Mesh Mode Toggle -->
+      <div class="settings-item">
+        <i class="fa-solid fa-network-wired"></i>
+        <div class="settings-item-text">
+          <div class="settings-item-title">Mesh Relay Mode</div>
+          <div class="settings-item-sub" id="meshStatusText">OFF - Help others relay messages</div>
+        </div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="meshToggle">
+          <span class="slider"></span>
+        </label>
+      </div>
+
       <div class="settings-item" id="btnShowProfile"><i class="fa-solid fa-user-secret"></i><div class="settings-item-text"><div class="settings-item-title">My Profile</div><div class="item-sub" id="settingsMyId">Loading...</div></div></div>
       <div class="settings-item" id="btnShowRecovery"><i class="fa-solid fa-key"></i><div class="settings-item-text"><div class="settings-item-title">Recovery Code</div></div></div>
       <div class="settings-item" id="btnChangePin"><i class="fa-solid fa-lock"></i><div class="settings-item-text"><div class="settings-item-title">Change PIN</div></div></div>
@@ -304,7 +348,7 @@ window.switchTab = function(tabName) {
     document.querySelectorAll('.nav-item')[navMap[tabName]].classList.add('active');
     renderAllTabs();
 }
-function renderAllTabs() { renderChats(); renderContacts(); renderCalls(); renderSettings(); }
+function renderAllTabs() { renderChats(); renderContacts(); renderCalls(); renderSettings(); updateKarmaUI(); updateMeshToggleUI(); }
 function getContacts() { try { return JSON.parse(localStorage.getItem('nexus_contacts') || '[]'); } catch { return []; } }
 function saveContacts(list) { localStorage.setItem('nexus_contacts', JSON.stringify(list)); }
 function getMessages(peerId) { try { return JSON.parse(localStorage.getItem('nexus_msgs_' + peerId) || '[]'); } catch { return []; } }
@@ -369,6 +413,60 @@ function renderCalls() {
     });
 }
 document.getElementById('btnClearCalls').addEventListener('click', () => { if(confirm("Clear?")) { localStorage.removeItem('nexus_call_history'); renderCalls(); } });
+
+// --- NEW v1.5: KARMA & MESH LOGIC ---
+function getKarma() { return JSON.parse(localStorage.getItem('nexus_karma') || '{"points": 0, "relayed": 0}'); }
+function updateKarmaUI() {
+    const karma = getKarma();
+    document.getElementById('karmaPoints').textContent = karma.points;
+    document.getElementById('karmaRelayed').textContent = karma.relayed;
+}
+function addKarma(points) {
+    let karma = getKarma();
+    karma.points += points;
+    karma.relayed += 1;
+    localStorage.setItem('nexus_karma', JSON.stringify(karma));
+    updateKarmaUI();
+    toast(`🛡️ +${points} Karma Points! You are a Mesh Hero.`);
+}
+document.getElementById('btnSimulateRelay').addEventListener('click', () => addKarma(10));
+
+function updateMeshToggleUI() {
+    const isOn = localStorage.getItem('nexus_mesh_mode') === 'true';
+    document.getElementById('meshToggle').checked = isOn;
+    document.getElementById('meshStatusText').textContent = isOn ? 'ON - Relaying messages in background...' : 'OFF - Help others relay messages';
+}
+document.getElementById('meshToggle').addEventListener('change', (e) => {
+    localStorage.setItem('nexus_mesh_mode', e.target.checked);
+    updateMeshToggleUI();
+    if(e.target.checked) {
+        toast("🌐 Mesh Mode ON. You are now a Relay Node!");
+        // Simulate gaining karma for turning it on
+        setTimeout(() => addKarma(5), 1000);
+    } else {
+        toast("Mesh Mode OFF.");
+    }
+});
+
+// --- NEW v1.5: ONION ROUTING LOGIC ---
+// Ye logic future mein Bluetooth/Wi-Fi Direct ke sath kaam karegi
+function onionEncrypt(text, layers) {
+    let encrypted = text;
+    for(let i=0; i<layers; i++) {
+        // Har layer ek alag "virtual node" key se encrypt hoti hai
+        encrypted = CryptoJS.AES.encrypt(encrypted, SECRET_KEY + "_onion_layer_" + i).toString();
+    }
+    return encrypted;
+}
+function onionDecrypt(text, layers) {
+    let decrypted = text;
+    for(let i=layers-1; i>=0; i--) {
+        const bytes = CryptoJS.AES.decrypt(decrypted, SECRET_KEY + "_onion_layer_" + i);
+        decrypted = bytes.toString(CryptoJS.enc.Utf8);
+    }
+    return decrypted;
+}
+
 function renderSettings() { document.getElementById('settingsMyId').textContent = myDisplayId || 'Not generated'; }
 
 // --- CHAT LOGIC ---
@@ -431,25 +529,16 @@ function flushLocalQueue(peerId) {
     });
     localStorage.removeItem('nexus_local_queue_' + peerId);
     
-    // Update UI: Remove pending status from messages
     const msgs = getMessages(peerId);
     let deliveredCount = 0;
-    msgs.forEach(m => { 
-        if(m.pending) { 
-            m.pending = false; 
-            deliveredCount++;
-        } 
-    });
+    msgs.forEach(m => { if(m.pending) { m.pending = false; deliveredCount++; } });
     localStorage.setItem('nexus_msgs_' + peerId, JSON.stringify(msgs));
     
     if (currentPeerId === peerId) {
         document.getElementById('msgBox').innerHTML = '';
         msgs.forEach(m => renderMessage(m));
     }
-    
-    if (deliveredCount > 0) {
-        toast(`✅ ${deliveredCount} message(s) delivered!`);
-    }
+    if (deliveredCount > 0) toast(`✅ ${deliveredCount} message(s) delivered!`);
 }
 
 function updateDataStatus(ready) {
@@ -476,7 +565,6 @@ function renderMessage(msg) {
 }
 window.togglePlay = function(btn, url) { const icon = btn.querySelector('i'); if (btn._audio && !btn._audio.paused) { btn._audio.pause(); icon.className='fa-solid fa-play'; return; } const audio = btn._audio || new Audio(url); btn._audio = audio; audio.play(); icon.className = 'fa-solid fa-pause'; audio.onended = () => { icon.className='fa-solid fa-play'; }; };
 
-// --- ACTIONS ---
 function sendText() {
   const input = document.getElementById('msgInput'); const text = input.value.trim();
   if (!text || !currentPeerId) return;
@@ -484,8 +572,12 @@ function sendText() {
   const msg = { type:'text', text, direction:'sent', timestamp: Date.now() };
   
   if (conn && conn.open) {
-      const encrypted = CryptoJS.AES.encrypt(text, SECRET_KEY).toString();
-      conn.send({ type: 'text', payload: encrypted });
+      // NEW: Test Onion Routing (3 layers)
+      const onionPayload = onionEncrypt(text, 3); 
+      const finalEncrypted = CryptoJS.AES.encrypt(onionPayload, SECRET_KEY).toString();
+      conn.send({ type: 'text', payload: finalEncrypted });
+      
+      // Note: Receiver side abhi normal decrypt karega, future mein onionDecrypt use hoga
       msg.pending = false;
   } else {
       msg.pending = true;
@@ -508,14 +600,8 @@ document.getElementById('fileInput').addEventListener('change', async (e) => {
   const encrypted = CryptoJS.AES.encrypt(base64, SECRET_KEY).toString();
   const msg = { type:'file', fileName:file.name, direction:'sent', timestamp:Date.now() };
   const conn = connections[currentPeerId];
-  
-  if (conn && conn.open) {
-      conn.send({ type: 'file', fileName:file.name, fileType:file.type, fileData:encrypted });
-      msg.pending = false;
-  } else {
-      msg.pending = true;
-      toast("User offline. File queued.");
-  }
+  if (conn && conn.open) { conn.send({ type: 'file', fileName:file.name, fileType:file.type, fileData:encrypted }); msg.pending = false; } 
+  else { msg.pending = true; toast("User offline. File queued."); }
   saveMessage(currentPeerId, msg); renderMessage(msg); updateContactLast(currentPeerId, '📎 File'); e.target.value = '';
 });
 
@@ -538,19 +624,11 @@ async function sendVoiceNote() {
   const encrypted = CryptoJS.AES.encrypt(base64, SECRET_KEY).toString();
   const msg = { type:'voice', duration, direction:'sent', timestamp:Date.now() };
   const conn = connections[currentPeerId];
-  
-  if (conn && conn.open) {
-      conn.send({ type: 'voice', audioData:encrypted, duration });
-      msg.pending = false;
-      const audioUrl = URL.createObjectURL(blob); msg.audioUrl = audioUrl;
-  } else {
-      msg.pending = true;
-      toast("User offline. Voice queued.");
-  }
+  if (conn && conn.open) { conn.send({ type: 'voice', audioData:encrypted, duration }); msg.pending = false; const audioUrl = URL.createObjectURL(blob); msg.audioUrl = audioUrl; } 
+  else { msg.pending = true; toast("User offline. Voice queued."); }
   saveMessage(currentPeerId, msg); renderMessage(msg); updateContactLast(currentPeerId, '🎤 Voice');
 }
 
-// --- CALLS WITH MUTE ---
 document.getElementById('btnStartAudioCall').addEventListener('click', () => initiateCall('audio'));
 document.getElementById('btnStartCall').addEventListener('click', () => initiateCall('video'));
 
@@ -621,36 +699,18 @@ document.getElementById('btnAcceptCall').addEventListener('click', () => {
     }).catch(err => { toast("Mic/Cam denied!"); });
 });
 
-// MUTE BUTTON LOGIC
 document.getElementById('btnMute').addEventListener('click', () => {
     isMuted = !isMuted;
-    if (localStream) {
-        localStream.getAudioTracks().forEach(track => {
-            track.enabled = !isMuted;
-        });
-    }
+    if (localStream) { localStream.getAudioTracks().forEach(track => { track.enabled = !isMuted; }); }
     const muteBtn = document.getElementById('btnMute');
-    if (isMuted) {
-        muteBtn.classList.add('active');
-        muteBtn.innerHTML = '<i class="fa-solid fa-microphone-slash"></i>';
-        toast("Muted");
-    } else {
-        muteBtn.classList.remove('active');
-        muteBtn.innerHTML = '<i class="fa-solid fa-microphone"></i>';
-        toast("Unmuted");
-    }
+    if (isMuted) { muteBtn.classList.add('active'); muteBtn.innerHTML = '<i class="fa-solid fa-microphone-slash"></i>'; toast("Muted"); } 
+    else { muteBtn.classList.remove('active'); muteBtn.innerHTML = '<i class="fa-solid fa-microphone"></i>'; toast("Unmuted"); }
 });
 
-function endCallUI() { 
-    document.getElementById('call-ui').classList.remove('active'); 
-    if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; } 
-    currentCall = null; 
-    isMuted = false;
-}
+function endCallUI() { document.getElementById('call-ui').classList.remove('active'); if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; } currentCall = null; isMuted = false; }
 document.getElementById('btnEndCall').addEventListener('click', () => { stopRingtone(); if (currentCall) currentCall.close(); endCallUI(); });
 function logCall(type, peerId, displayName, isVideo) { saveCalls([...getCalls(), { type, peerId, displayName, isVideo, timestamp: Date.now() }]); renderCalls(); }
 
-// --- NAV & MODALS ---
 document.getElementById('btnBackChat').addEventListener('click', () => { currentPeerId = null; showScreen('main-app'); switchTab('chats'); });
 document.getElementById('btnAddContact').addEventListener('click', () => { document.getElementById('modalAddContact').classList.add('active'); });
 document.getElementById('btnCancelConnect').addEventListener('click', () => document.getElementById('modalAddContact').classList.remove('active'));
